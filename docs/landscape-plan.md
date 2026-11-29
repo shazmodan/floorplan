@@ -361,3 +361,12 @@ What the prototype found on the fixtures:
   solution's prefix, and its `error:` message is the solution's failure. The processes still take turns to build
   and load, through a lock file named in `FLOORPLAN_LOAD_LOCK`, as solutions often share projects; `--parallel n`
   waits for n processes at once.
+- 2026-11-29, clearer diagrams. The landscape's systems call each other both ways, so layering them by their calls
+  stacked them in a column that only fit the screen with unreadable text. The landscape views now stand the systems
+  side by side (`C4.laidOutSideBySide`; the containers view's system boxes likewise), in the order of a walk along
+  their relationships (`C4.chainOrder`, kept by the new `Layered.Settings.Ordered`), each laid out wider than it is
+  drawn so that the label of the line between neighbours fits between them; a line past a system in between arcs
+  over the row. On the website, two elements related both ways get one line with an arrowhead at each end, its
+  label naming each way (dashed when either way is matched by route only); a label with no room along its line goes
+  beside it; Fit keeps the diagram clear of the legend; the Flow page's toolbar keeps to one line; entry points have
+  a colour of their own; long names in tables break at their joints.

@@ -112,6 +112,22 @@ let tests =
               Expect.equal g.Edges.Length 3 "edges routed"
           }
 
+          test "nodes given an order keep it in their layer, the others ordered around them" {
+              // Left to themselves, c, b and a would be ordered under the nodes above them: a, b, c.
+              let nodes = [ node "a"; node "b"; node "c"; node "x"; node "y"; node "z"; node "free" ]
+              let edges = [ edge "x" "a"; edge "y" "b"; edge "z" "c"; edge "x" "free" ]
+              let order (g: GraphLayout) ids =
+                  g.Nodes |> List.filter (fun n -> List.contains n.Id ids) |> List.sortBy (fun n -> n.X) |> List.map (fun n -> n.Id)
+
+              let free = Layered.layout Layered.defaults nodes edges
+              Expect.equal (order free [ "a"; "b"; "c" ]) [ "a"; "b"; "c" ] "by what is above them"
+
+              let given = Layered.layout { Layered.defaults with Ordered = [ "c"; "b"; "a" ] } nodes edges
+              Expect.equal (order given [ "a"; "b"; "c" ]) [ "c"; "b"; "a" ] "as given"
+              Expect.isEmpty (noOverlaps given.Nodes) "no overlaps"
+              Expect.contains (given.Nodes |> List.map (fun n -> n.Id)) "free" "the others still laid out"
+          }
+
           test "collapses a cycle into one node" {
               let g =
                   Layered.layout

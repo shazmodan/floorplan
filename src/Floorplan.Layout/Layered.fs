@@ -21,12 +21,15 @@ type Settings =
     { LayerGap: float
       NodeGap: float
       /// Barycenter sweeps; more gives fewer crossings on large graphs.
-      Sweeps: int }
+      Sweeps: int
+      /// Nodes kept in this order, left to right, where they share a layer; the others are ordered around them.
+      Ordered: string list }
 
 let defaults =
     { LayerGap = 64.0
       NodeGap = 24.0
-      Sweeps = 8 }
+      Sweeps = 8
+      Ordered = [] }
 
 /// Strongly connected components (Tarjan), each as a list of node ids, in a deterministic order.
 let stronglyConnected (nodes: string list) (edges: Edge list) : string list list =
@@ -184,8 +187,25 @@ let layout (settings: Settings) (nodes: Node list) (edges: Edge list) : GraphLay
         let sizeOf (id: string) =
             if isVirtual id then virtualWidth, 0.0 else size id
 
+        // The nodes whose order is given take, among themselves, the places ordering gave them.
+        let orderOf = settings.Ordered |> List.mapi (fun i id -> id, i) |> dict
+
+        let keepOrder (layer: ResizeArray<string>) =
+            let given = layer |> Seq.filter orderOf.ContainsKey |> Seq.sortBy (fun g -> orderOf[g]) |> Seq.toArray
+
+            if given.Length > 1 then
+                let mutable k = 0
+
+                for i in 0 .. layer.Count - 1 do
+                    if orderOf.ContainsKey layer[i] then
+                        layer[i] <- given[k]
+                        k <- k + 1
+
         let layers =
             Array.init layerCount (fun l -> layerOf.Keys |> Seq.filter (fun g -> layerOf[g] = l) |> Seq.sort |> ResizeArray)
+
+        for layer in layers do
+            keepOrder layer
 
         // 4. Order within layers by barycenter, sweeping down then up, and keep the order with the fewest crossings.
         let position () =
@@ -214,6 +234,7 @@ let layout (settings: Settings) (nodes: Node list) (edges: Edge list) : GraphLay
 
             layer.Clear()
             layer.AddRange keyed
+            keepOrder layer
 
         let crossings () =
             let pos = position ()
