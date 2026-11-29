@@ -603,6 +603,38 @@ let tests =
                   "OrdersContext's, on the ledger"
           }
 
+          test "a solution's own model names its databases as the landscape does" {
+              let _, outcome = landscapeRun.Force()
+
+              let orders =
+                  outcome.Analyzed
+                  |> List.find (fun a -> Path.GetFileNameWithoutExtension a.File = "Orders")
+                  |> fun a -> match a.Model with Ok m -> m | Error e -> failwith e
+
+              let externals =
+                  orders.Architecture.Elements
+                  |> List.filter (fun e -> e.Kind = C4Kind.ExternalSystem)
+                  |> List.map (fun e -> e.Id, e.Name)
+
+              Expect.contains externals ("external:database:db.internal:5432/ledger", "ledger on db.internal:5432") "the ledger, by its connection string"
+              Expect.contains externals ("external:database:stock-db.internal/stock", "stock on stock-db.internal") "the stock database"
+              Expect.isFalse (externals |> List.exists (fun (id, _) -> id = "external:database")) "no unnamed database left"
+              Expect.isFalse (externals |> List.exists (fun (id, _) -> id = "external:library:Microsoft.EntityFrameworkCore")) "nor the library its calls go through"
+
+              // How the calls are made stays on the relationship.
+              let toStock =
+                  orders.Architecture.Relationships
+                  |> List.filter (fun r -> r.To = "external:database:stock-db.internal/stock")
+                  |> List.choose (fun r -> r.Technology)
+
+              Expect.contains toStock "Microsoft.EntityFrameworkCore" "through Entity Framework Core"
+
+              // The landscape shows each database once, shared or not.
+              let l = landscape ()
+              let ids = l.Architecture.Elements |> List.map (fun e -> e.Id)
+              Expect.equal (ids |> List.filter (fun id -> id = "external:database:db.internal:5432/ledger")) [ "external:database:db.internal:5432/ledger" ] "the ledger once"
+          }
+
           test "a Dapper call on a connection it opens itself goes to that connection's database" {
               let l = landscape ()
               let label (source: string) = (l.Sources |> List.find (fun s -> s.Id = source)).Label

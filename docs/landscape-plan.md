@@ -370,3 +370,10 @@ What the prototype found on the fixtures:
   label naming each way (dashed when either way is matched by route only); a label with no room along its line goes
   beside it; Fit keeps the diagram clear of the legend; the Flow page's toolbar keeps to one line; entry points have
   a colour of their own; long names in tables break at their joints.
+- 2026-11-29, databases named alike. A solution's own C4 model showed "Database" or the client library
+  ("Microsoft.EntityFrameworkCore") where the landscape showed "ledger on db.internal:5432". The matching that
+  names a database (a connection's string, a call's Entity Framework Core context, its project's or solution's only
+  database) moved from `Landscape.sharedDatabases` to `Databases.named`, which keeps what its caller asks: the
+  landscape the databases more than one system uses, a solution's model every database it names. A named database
+  is one element in the landscape whichever system names it (its id is not suffixed with the system), and the
+  library its calls go through is the relationship's technology.

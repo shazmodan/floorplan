@@ -474,6 +474,14 @@ let private elementsAndLinks (facts: Facts) : C4Element list * Link list =
                 | _ -> None
         | _ -> None
 
+    // A database call that goes to a database its connection strings name goes to that database, as a landscape
+    // names it too ("ledger on db.internal:5432"), rather than to "Database" or the library it goes through.
+    let databases = Databases.named (fun _ -> true) [ { Slug = ""; Model = model } ]
+
+    let databaseOf (x: ExitPoint) =
+        databases.TryFind("", x.Id)
+        |> Option.map (fun (id, name) -> generic (id.Substring "external:".Length) name "A database its connection strings name")
+
     // A call another system of the landscape receives goes to that system.
     let outbound =
         facts.Exits
@@ -481,7 +489,10 @@ let private elementsAndLinks (facts: Facts) : C4Element list * Link list =
         |> List.map (fun x ->
             match facts.Known.Sends.TryFind x.Id with
             | Some(other, _) -> landscapeSystem other, x
-            | None -> defaultArg (deliveredBy x) (externalOf facts.Library x), x)
+            | None ->
+                match databaseOf x with
+                | Some database -> database, x
+                | None -> defaultArg (deliveredBy x) (externalOf facts.Library x), x)
 
     // An entry point another system of the landscape calls: that system, beside whoever else calls it.
     let inbound =
