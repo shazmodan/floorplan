@@ -721,17 +721,54 @@ let internal closingCycles (nodes: string list) (edges: (string * string) list) 
 
     closing
 
+/// Elements in the order of walks along their relationships: each walk starts at an element with the fewest
+/// relationships (the end of a chain) and goes on to the related element with the fewest, so that a chain of
+/// elements comes out in its order. Unrelated elements come last, each in its given order.
+let internal chainOrder (elements: string list) (related: (string * string) list) : string list =
+    let neighbours (x: string) =
+        related |> List.choose (fun (a, b) -> if a = x then Some b elif b = x then Some a else None) |> List.distinct
+
+    let degree = elements |> List.map (fun x -> x, (neighbours x).Length) |> Map.ofList
+    let placed = HashSet<string>()
+    let order = ResizeArray<string>()
+
+    let rec walk (x: string) =
+        placed.Add x |> ignore
+        order.Add x
+
+        neighbours x
+        |> List.filter (fun n -> degree.ContainsKey n && not (placed.Contains n))
+        |> List.sortBy (fun n -> degree[n], List.findIndex ((=) n) elements)
+        |> List.tryHead
+        |> Option.iter walk
+
+    let rec next () =
+        let left = elements |> List.filter (fun x -> not (placed.Contains x) && degree[x] > 0)
+
+        match left |> List.sortBy (fun x -> degree[x], List.findIndex ((=) x) elements) with
+        | first :: _ ->
+            walk first
+            next ()
+        | [] -> ()
+
+    next ()
+    List.ofSeq order @ (elements |> List.filter (placed.Contains >> not))
+
 /// A view laid out by the layered layout, used below what uses it, with the scope's parts (the system, a
 /// container's components, a component's types) in layers of their own, so a boundary drawn around them contains
 /// nothing else: the elements that mostly call into the parts above them, those the parts mostly use below them.
 /// Two invisible anchors hold the layers in that order: one above the parts nothing else in the scope calls, and
 /// one below the parts that call nothing else in it, which every element below hangs from. A relationship against
 /// that order (a part calling an element above it), or one closing a cycle among the parts, is drawn straight.
-let internal laidOut (view: C4View) (parts: Set<string>) : GraphLayout =
+/// With `sideBySide`, the parts' relationships to one another do not layer them: the parts stand in rows, and those
+/// relationships are drawn straight, or over the row when parts stand between their ends.
+let private laidOutWith (sideBySide: bool) (view: C4View) (parts: Set<string>) : GraphLayout =
     let pairs = view.Relationships |> List.map (fun r -> r.From, r.To) |> List.distinct
     let inside = view.Elements |> List.filter parts.Contains
     let around = view.Elements |> List.filter (parts.Contains >> not)
-    let innerPairs = pairs |> List.filter (fun (a, b) -> parts.Contains a && parts.Contains b)
+
+    let innerPairs =
+        if sideBySide then [] else pairs |> List.filter (fun (a, b) -> parts.Contains a && parts.Contains b)
     let closing = closingCycles inside innerPairs
 
     let callsIn (id: string) = pairs |> List.filter (fun (a, b) -> a = id && parts.Contains b) |> List.length
@@ -744,7 +781,7 @@ let internal laidOut (view: C4View) (parts: Set<string>) : GraphLayout =
     let routed =
         pairs
         |> List.filter (fun (a, b) ->
-            (parts.Contains a && parts.Contains b && not (closing.Contains((a, b))))
+            (not sideBySide && parts.Contains a && parts.Contains b && not (closing.Contains((a, b))))
             || (above.Contains a && parts.Contains b)
             || (parts.Contains a && not (parts.Contains b) && not (above.Contains b)))
 
@@ -804,15 +841,57 @@ let internal laidOut (view: C4View) (parts: Set<string>) : GraphLayout =
         @ rowAnchors
         @ aloneAnchors
 
+    // Side by side, the parts in the order of a walk along their relationships, so that related parts stand next to
+    // each other and a line between them passes no other.
+    let ordered =
+        if sideBySide then
+            chainOrder inside (pairs |> List.filter (fun (a, b) -> a <> b && parts.Contains a && parts.Contains b))
+        else
+            []
+
     let anchorIds =
         anchors |> List.collect (fun (a, b) -> [ a; b ]) |> List.filter (fun id -> id.StartsWith("\u0000", StringComparison.Ordinal)) |> List.distinct
 
+    // Side by side, each part is laid out wider than it is drawn, so that the label of a line between neighbours
+    // fits between them (the site wraps it at 34 characters, about 220 units); the rows around keep their gaps.
+    let laidWidth (id: string) =
+        if sideBySide && parts.Contains id then boxWidth + 180.0 else boxWidth
+
     let graph =
         Layered.layout
-            { Layered.defaults with LayerGap = 110.0; NodeGap = 48.0 }
-            ((view.Elements |> List.map (fun id -> Layered.node id boxWidth boxHeight))
+            { Layered.defaults with LayerGap = 110.0; NodeGap = 48.0; Ordered = ordered }
+            ((view.Elements |> List.map (fun id -> Layered.node id (laidWidth id) boxHeight))
              @ (top :: bottom :: anchorIds |> List.distinct |> List.map (fun id -> Layered.node id 1.0 1.0)))
             ((routed @ anchors) |> List.map (fun (a, b) -> Layered.edge a b))
+
+    // A part laid out wider is drawn at its width around the same centre, the ends of its lines drawn in with it.
+    let laid = graph.Nodes |> List.map (fun n -> n.Id, n) |> Map.ofList
+
+    let narrowed (n: NodeLayout) =
+        if n.Width > boxWidth && laidWidth n.Id > boxWidth then
+            { n with X = n.X + (n.Width - boxWidth) / 2.0; Width = boxWidth }
+        else
+            n
+
+    let drawnIn (id: string) (p: Point) =
+        match laid.TryFind id with
+        | Some n when laidWidth id > boxWidth ->
+            let centre = n.X + n.Width / 2.0
+            { p with X = centre + (p.X - centre) * boxWidth / n.Width }
+        | _ -> p
+
+    let graph =
+        { graph with
+            Nodes = graph.Nodes |> List.map narrowed
+            Edges =
+                graph.Edges
+                |> List.map (fun e ->
+                    match e.Points with
+                    | [] -> e
+                    | first :: _ ->
+                        let last = List.last e.Points
+                        let inner = e.Points |> List.skip 1 |> List.truncate (e.Points.Length - 2)
+                        { e with Points = drawnIn e.From first :: inner @ [ drawnIn e.To last ] }) }
 
     let nodes = graph.Nodes |> List.filter (fun n -> not (n.Id.StartsWith("\u0000", StringComparison.Ordinal)))
     let at = nodes |> List.map (fun n -> n.Id, n) |> Map.ofList
@@ -821,23 +900,49 @@ let internal laidOut (view: C4View) (parts: Set<string>) : GraphLayout =
     let edges =
         graph.Edges |> List.filter (fun e -> routedSet.Contains((e.From, e.To)))
 
+    let sameRow (s: NodeLayout) (t: NodeLayout) = s.Y < t.Y + t.Height && t.Y < s.Y + s.Height
+
     let straight =
         pairs
         |> List.filter (routedSet.Contains >> not)
         |> List.choose (fun (a, b) ->
             match at.TryFind a, at.TryFind b with
             | Some s, Some t ->
-                Some
-                    { From = a
-                      To = b
-                      Points =
-                        if t.Y > s.Y then
-                            [ { X = s.X + s.Width / 2.0; Y = s.Y + s.Height }; { X = t.X + t.Width / 2.0; Y = t.Y } ]
+                let points =
+                    if sideBySide && sameRow s t then
+                        let left, right = if s.X < t.X then s, t else t, s
+
+                        let between =
+                            nodes
+                            |> List.exists (fun n -> n.Id <> a && n.Id <> b && sameRow n s && n.X > left.X && n.X < right.X)
+
+                        if between then
+                            // Over the row, clear of the parts between.
+                            let top = (min s.Y t.Y) - 45.0
+
+                            [ { X = s.X + s.Width / 2.0; Y = s.Y }
+                              { X = (s.X + s.Width / 2.0 + t.X + t.Width / 2.0) / 2.0; Y = top }
+                              { X = t.X + t.Width / 2.0; Y = t.Y } ]
+                        elif t.X > s.X then
+                            [ { X = s.X + s.Width; Y = s.Y + s.Height / 2.0 }; { X = t.X; Y = t.Y + t.Height / 2.0 } ]
                         else
-                            [ { X = s.X + s.Width / 2.0; Y = s.Y }; { X = t.X + t.Width / 2.0; Y = t.Y + t.Height } ] }
+                            [ { X = s.X; Y = s.Y + s.Height / 2.0 }; { X = t.X + t.Width; Y = t.Y + t.Height / 2.0 } ]
+                    elif t.Y > s.Y then
+                        [ { X = s.X + s.Width / 2.0; Y = s.Y + s.Height }; { X = t.X + t.Width / 2.0; Y = t.Y } ]
+                    else
+                        [ { X = s.X + s.Width / 2.0; Y = s.Y }; { X = t.X + t.Width / 2.0; Y = t.Y + t.Height } ]
+
+                Some { From = a; To = b; Points = points }
             | _ -> None)
 
     { graph with Nodes = nodes; Edges = edges @ straight }
+
+/// A view laid out with its parts layered by their relationships to one another (see laidOutWith).
+let internal laidOut (view: C4View) (parts: Set<string>) : GraphLayout = laidOutWith false view parts
+
+/// A view laid out with its parts side by side in rows, whatever their relationships to one another: a
+/// landscape's systems, which often call each other both ways, so that layering them stacks them in a column.
+let internal laidOutSideBySide (view: C4View) (parts: Set<string>) : GraphLayout = laidOutWith true view parts
 
 /// The C4 model of the solution the analysis model describes, in a landscape when `known` says what of it.
 let deriveIn (known: Known) (model: AnalysisModel) : C4Model =

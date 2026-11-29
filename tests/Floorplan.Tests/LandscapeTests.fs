@@ -388,6 +388,47 @@ let tests =
                   Expect.equal laid (Set.ofList v.Elements) $"{v.Id}: every element laid out"
           }
 
+          test "the landscape's systems stand side by side, those that call each other next to each other" {
+              let l = landscape ()
+
+              for id in [ "context"; "context-all" ] do
+                  let v = l.Architecture.Views |> List.find (fun v -> v.Id = id)
+                  let systems = v.Layout.Nodes |> List.filter (fun n -> n.Id.StartsWith "system:")
+
+                  // Billing and Shipping each talk to Orders: layered by their calls, they stood in a column.
+                  Expect.equal (systems |> List.map (fun n -> n.Y) |> List.distinct |> List.length) 1 $"{id}: one row"
+                  Expect.equal (systems |> List.sortBy (fun n -> n.X) |> List.map (fun n -> n.Id)) [ "system:billing"; "system:orders"; "system:shipping" ] $"{id}: Orders between the two it talks to"
+
+                  // Neighbours leave room between them for the label of the line that joins them, drawn straight.
+                  for a, b in systems |> List.sortBy (fun n -> n.X) |> List.pairwise do
+                      Expect.isGreaterThanOrEqual (b.X - (a.X + a.Width)) 200.0 $"{id}: room between {a.Id} and {b.Id}"
+
+                  let edge (a: string) (b: string) =
+                      v.Layout.Edges |> List.find (fun e -> e.From = a && e.To = b)
+
+                  let line = edge "system:billing" "system:orders"
+                  Expect.equal (line.Points |> List.map (fun p -> p.Y) |> List.distinct |> List.length) 1 $"{id}: straight across"
+
+                  // The rows around keep their usual gaps.
+                  let below = v.Layout.Nodes |> List.filter (fun n -> n.Id.StartsWith "external:") |> List.groupBy (fun n -> n.Y)
+
+                  for _, row in below do
+                      for a, b in row |> List.sortBy (fun n -> n.X) |> List.pairwise do
+                          Expect.isLessThan (b.X - (a.X + a.Width)) 100.0 $"{id}: {a.Id} and {b.Id} close"
+
+              // Every system's containers: the systems' boxes side by side too, in the same order.
+              let containers = l.Architecture.Views |> List.find (fun v -> v.Id = "containers")
+              let apps = containers.Layout.Nodes |> List.filter (fun n -> n.Id.StartsWith "container:")
+              Expect.equal (apps |> List.map (fun n -> n.Y) |> List.distinct |> List.length) 1 "containers: one row"
+              Expect.equal
+                  (apps |> List.sortBy (fun n -> n.X) |> List.map (fun n -> n.Id))
+                  [ "container:billing/Billing.Api"; "container:orders/Orders.Api"; "container:shipping/Shipping.Worker" ]
+                  "containers: in the systems' order"
+
+              for a, b in apps |> List.sortBy (fun n -> n.X) |> List.pairwise do
+                  Expect.isGreaterThanOrEqual (b.X - (a.X + a.Width)) 200.0 $"containers: room between {a.Id} and {b.Id}"
+          }
+
           test "the view of every container draws each system's containers apart from the rest" {
               let l = landscape ()
               let v = l.Architecture.Views |> List.find (fun v -> v.Id = "containers")

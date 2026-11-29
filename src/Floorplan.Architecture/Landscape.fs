@@ -780,8 +780,8 @@ let private liftedTo (byId: Map<string, C4Element>) (shown: string list) (relati
         | _ -> None)
     |> merge
 
-/// The containers of every system, each system a box around its own in rows of at most three, laid out as one
-/// graph with the people and external systems around them; relationships are drawn straight between the boxes.
+/// The containers of every system, each system a box around its own in rows of at most three, the systems side by
+/// side with the people and external systems around them; relationships are drawn straight between the boxes.
 let private grouped (view: C4View) (byId: Map<string, C4Element>) : GraphLayout =
     let gap, pad, head = 48.0, 28.0, 30.0
     let isContainer (id: string) = byId.TryFind id |> Option.exists (fun e -> e.Kind = C4Kind.Container)
@@ -801,22 +801,45 @@ let private grouped (view: C4View) (byId: Map<string, C4Element>) : GraphLayout 
     let pairs =
         view.Relationships |> List.map (fun r -> groupOf r.From, groupOf r.To) |> List.filter (fun (a, b) -> a <> b) |> List.distinct
 
-    let ids = (groups |> Map.toList |> List.map fst) @ others
-    let closing = C4.closingCycles ids pairs
+    // The systems side by side in one row, as they often call each other both ways: their relationships to one
+    // another do not layer them. What mostly calls into them stands above, the rest below; an invisible anchor
+    // over every system keeps them in one layer. They stand in the order of a walk along their relationships, and
+    // each is laid out wider than it is drawn, so that the label of a line between neighbours fits between them.
+    let isGroup (id: string) = groups.ContainsKey id
+    let callsIn (id: string) = pairs |> List.filter (fun (a, b) -> a = id && isGroup b) |> List.length
+    let calledFrom (id: string) = pairs |> List.filter (fun (a, b) -> b = id && isGroup a) |> List.length
+    let above = others |> List.filter (fun id -> callsIn id > 0 && callsIn id >= calledFrom id) |> Set.ofList
+    let top = "\u0000top"
+    let room = 180.0
+
+    let layered =
+        pairs
+        |> List.choose (fun (a, b) ->
+            match isGroup a, isGroup b with
+            | true, true
+            | false, false -> None
+            | false, true -> Some(if above.Contains a then a, b else b, a)
+            | true, false -> Some(if above.Contains b then b, a else a, b))
+        |> List.distinct
+
+    let order = C4.chainOrder (groups |> Map.toList |> List.map fst) (pairs |> List.filter (fun (a, b) -> isGroup a && isGroup b))
 
     let graph =
         Layered.layout
-            { Layered.defaults with LayerGap = 110.0; NodeGap = 48.0 }
-            ((groups |> Map.toList |> List.map (fun (g, cs) -> let w, h = size cs.Length in Layered.node g w h))
-             @ (others |> List.map (fun id -> Layered.node id C4.boxWidth C4.boxHeight)))
-            (pairs |> List.filter (closing.Contains >> not) |> List.map (fun (a, b) -> Layered.edge a b))
+            { Layered.defaults with LayerGap = 110.0; NodeGap = 48.0; Ordered = order }
+            ((groups |> Map.toList |> List.map (fun (g, cs) -> let w, h = size cs.Length in Layered.node g (w + room) h))
+             @ (others |> List.map (fun id -> Layered.node id C4.boxWidth C4.boxHeight))
+             @ [ Layered.node top 1.0 1.0 ])
+            ((layered @ (order |> List.map (fun g -> top, g))) |> List.map (fun (a, b) -> Layered.edge a b))
 
     let placed =
         graph.Nodes
+        |> List.filter (fun n -> n.Id <> top)
         |> List.collect (fun n ->
             match groups.TryFind n.Id with
             | Some cs ->
                 let c = columns cs.Length
+                let n = { n with X = n.X + room / 2.0; Width = n.Width - room }
 
                 cs
                 |> List.mapi (fun i id ->
@@ -830,6 +853,7 @@ let private grouped (view: C4View) (byId: Map<string, C4Element>) : GraphLayout 
             | None -> [ n ])
 
     let at = placed |> List.map (fun n -> n.Id, n) |> Map.ofList
+    let sameRow (s: NodeLayout) (t: NodeLayout) = s.Y < t.Y + t.Height && t.Y < s.Y + s.Height
 
     let edges =
         view.Relationships
@@ -843,6 +867,15 @@ let private grouped (view: C4View) (byId: Map<string, C4Element>) : GraphLayout 
                         [ { X = s.X + s.Width / 2.0; Y = s.Y + s.Height }; { X = t.X + t.Width / 2.0; Y = t.Y } ]
                     elif s.Y > t.Y + t.Height then
                         [ { X = s.X + s.Width / 2.0; Y = s.Y }; { X = t.X + t.Width / 2.0; Y = t.Y + t.Height } ]
+                    elif
+                        placed
+                        |> List.exists (fun n ->
+                            n.Id <> a && n.Id <> b && sameRow n s && n.X > min s.X t.X && n.X < max s.X t.X)
+                    then
+                        // Over the row, clear of the boxes between.
+                        [ { X = s.X + s.Width / 2.0; Y = s.Y }
+                          { X = (s.X + s.Width / 2.0 + t.X + t.Width / 2.0) / 2.0; Y = (min s.Y t.Y) - pad - head - 45.0 }
+                          { X = t.X + t.Width / 2.0; Y = t.Y } ]
                     elif t.X > s.X then
                         [ { X = s.X + s.Width; Y = s.Y + s.Height / 2.0 }; { X = t.X; Y = t.Y + t.Height / 2.0 } ]
                     else
@@ -877,6 +910,9 @@ let private viewsOf (elements: C4Element list) (relationships: C4Relationship li
     let shared = outside |> List.filter (fun o -> (usedBy o).Length >= 2)
 
     let view (id: string) (level: C4Level) (scope: string) (shown: string list) (parts: Set<string>) =
+        // The systems side by side, as they often call each other both ways; a system's containers layered.
+        let laidOut = if level = C4Level.Context then C4.laidOutSideBySide else C4.laidOut
+
         let v =
             { Id = id
               Level = level
@@ -885,7 +921,7 @@ let private viewsOf (elements: C4Element list) (relationships: C4Relationship li
               Relationships = liftedTo byId shown relationships |> List.filter (fun r -> parts.Contains r.From || parts.Contains r.To)
               Layout = AnalysisModel.emptyGraph }
 
-        { v with Layout = C4.laidOut v parts }
+        { v with Layout = laidOut v parts }
 
     let ofSystem (system: string) =
         let mine = containers |> List.filter (fun c -> byId[c].Parent = Some system)

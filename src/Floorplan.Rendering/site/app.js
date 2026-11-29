@@ -250,6 +250,69 @@
   }
   window.addEventListener("hashchange", route);
 
+  // ---------- Long names in tables ----------
+  // A long name or value in a table cell (a member, a URL, a connection string) may break only at its joints: after
+  // a dot, slash or separator, before a parenthesis or bracket, between the words of a long camel-cased part, and
+  // every 30 characters where it has none. Each is a <wbr>, which copying leaves out; the cell's CSS breaks
+  // elsewhere only as a last resort.
+  var JOINT_TEXT = 24, JOINT_WORD = 20, JOINT_RUN = 30, JOINT_AFTER = "./\\;,&?=_";
+  // Where a text may break: after a run of separators ("//" stays whole), before a parenthesis or bracket; then,
+  // within each part between those and spaces, between the words of a long camel-cased part; then every
+  // JOINT_RUN characters of what is still unbroken.
+  function joints(text) {
+    var cuts = [], parts = [], start = 0;
+    for (var i = 0; i < text.length; i++) {
+      var c = text[i], next = text[i + 1];
+      if (c === " ") { parts.push([start, i]); start = i + 1; }
+      else if ((JOINT_AFTER.indexOf(c) >= 0 && JOINT_AFTER.indexOf(next) < 0) || next === "(" || next === "<" || next === "[") {
+        parts.push([start, i + 1]);
+        cuts.push(i + 1);
+        start = i + 1;
+      }
+    }
+    parts.push([start, text.length]);
+    parts.forEach(function (p) {
+      var from = p[0], to = p[1], inner = [];
+      if (to - from > JOINT_WORD) {
+        for (var k = from + 1; k < to; k++) if (/[a-z0-9]/.test(text[k - 1]) && /[A-Z]/.test(text[k])) inner.push(k);
+      }
+      var last = from;
+      inner.concat([to]).forEach(function (at) {
+        for (var x = last + JOINT_RUN; x < at; x += JOINT_RUN) cuts.push(x);
+        if (at < to) cuts.push(at);
+        last = at;
+      });
+    });
+    return cuts.filter(function (at, i, all) { return at > 0 && at < text.length && all.indexOf(at) === i; }).sort(function (a, b) { return a - b; });
+  }
+  function breakAtJoints(root) {
+    var cells = [];
+    if (root.matches && root.matches("td .mono, td.mono, td code")) cells.push(root);
+    if (root.querySelectorAll) cells = cells.concat(Array.prototype.slice.call(root.querySelectorAll("td .mono, td.mono, td code")));
+    cells.forEach(function (cell) {
+      if (cell.__joints) return;
+      cell.__joints = true;
+      var walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT), texts = [];
+      while (walker.nextNode()) texts.push(walker.currentNode);
+      texts.forEach(function (t) {
+        var s = t.nodeValue;
+        if (s.length < JOINT_TEXT) return;
+        var cuts = joints(s);
+        if (!cuts.length) return;
+        var frag = document.createDocumentFragment(), at = 0;
+        cuts.forEach(function (c) { frag.appendChild(document.createTextNode(s.slice(at, c))); frag.appendChild(document.createElement("wbr")); at = c; });
+        frag.appendChild(document.createTextNode(s.slice(at)));
+        t.parentNode.replaceChild(frag, t);
+      });
+    });
+  }
+  // Tables are drawn anew as they are searched and filtered: each part added is broken at its joints.
+  if (window.MutationObserver) {
+    new MutationObserver(function (records) {
+      records.forEach(function (rec) { rec.addedNodes.forEach(function (n) { if (n.nodeType === 1) breakAtJoints(n); }); });
+    }).observe(main, { childList: true, subtree: true });
+  }
+
   // ---------- Architecture (C4) ----------
   // The C4 model of the solution (docs/c4-plan.md), in four levels: the system in its context, its containers
   // (applications), each container's components (units) and each component's code (types). Every view is laid
@@ -557,29 +620,65 @@
         var c = along(p, tries[i]), b = box(c);
         if (!taken.some(function (o) { return overlaps(o, b); })) { taken.push(b); return c; }
       }
+      // A short line, or one where others meet, has no room along it: the label goes as near its middle as
+      // there is room, above or below it, then beside it.
       var mid = along(p, 0.5);
+      for (var d = 20; d <= 200; d += 20) {
+        var spots = [{ x: mid.x, y: mid.y - d }, { x: mid.x, y: mid.y + d }, { x: mid.x - 2 * d, y: mid.y }, { x: mid.x + 2 * d, y: mid.y }];
+        for (var k = 0; k < spots.length; k++) {
+          var mb = box(spots[k]);
+          if (!taken.some(function (o) { return overlaps(o, mb); })) { taken.push(mb); return spots[k]; }
+        }
+      }
       taken.push(box(mid));
       return mid;
     };
+    // Two elements related both ways get one line with an arrowhead at each end, its label saying which way each
+    // relationship goes: two lines would lie on one another, and so would their labels.
+    var c4Name = function (id) { return (c4Elements[id] || { name: id }).name; };
+    // A dependency between components ("uses") is the common case: its arrow says it without a label.
+    var described = function (rels) { return rels.map(function (rel) { return rel.description; }).filter(function (d) { return d !== "uses"; }).join("; "); };
+    var lineKeys = [], keyDone = {};
     Object.keys(relsByPair).forEach(function (key) {
-      var e = edgeOf[key];
+      if (keyDone[key]) return;
+      var r0 = relsByPair[key][0], back = r0.to + ">" + r0.from;
+      keyDone[key] = keyDone[back] = true;
+      lineKeys.push(relsByPair[back] && back !== key ? [key, back] : [key]);
+    });
+    lineKeys.forEach(function (keys) {
+      // The layout's routed line rather than one drawn straight, which has only its two ends.
+      var e = keys.map(function (k) { return edgeOf[k]; }).filter(Boolean).sort(function (a, b) { return b.points.length - a.points.length; })[0];
       if (!e) return;
-      var rels = relsByPair[key];
+      keys = keys.filter(function (k) { return edgeOf[k]; }).length === keys.length ? keys : [e.from + ">" + e.to];
+      var rels = [].concat.apply([], keys.map(function (k) { return relsByPair[k]; }));
+      var both = keys.length === 2;
       var p = e.points;
-      // A dependency between components ("uses") is the common case: its arrow says it without a label.
-      var label = rels.map(function (rel) { return rel.description; }).filter(function (d) { return d !== "uses"; }).join("; ");
+      var lines = [];
+      // Matched by route only: two deployments can run the same route, so the line is dashed and says so; a line
+      // both ways is dashed when either way is, and says which.
+      var probableWay = function (k) { return relsByPair[k].every(c4IsProbable); };
+      var probable = both ? keys.some(probableWay) : probableWay(keys[0]);
+      if (both) {
+        keys.forEach(function (k) {
+          var d = described(relsByPair[k]), r0 = relsByPair[k][0], way = c4Name(r0.from) + " → " + c4Name(r0.to);
+          if (d) lines = lines.concat(wrapText(way + ": " + d, 34, 2));
+          if (probableWay(k)) lines.push((d ? "" : way + ": ") + "probable: route only");
+        });
+      } else {
+        var label = described(rels);
+        if (label) lines = wrapText(label, 30, 2);
+      }
       var tech = Array.from(new Set(rels.map(function (rel) { return rel.technology; }).filter(Boolean))).join(", ");
-      var lines = label ? wrapText(label, 30, 2) : [];
       if (tech) lines.push("[" + nodeText(tech, 230) + "]");
-      // Matched by route only: two deployments can run the same route, so the line is dashed and says so.
-      var probable = rels.every(c4IsProbable);
-      if (probable) lines.push("probable: route only");
+      if (probable && !both) lines.push("probable: route only");
       var mid = lines.length ? place(p, lines) : p[0];
       var group = svg("g", { class: "c4-rel" + (probable ? " c4-probable" : "") },
-        svg("path", { class: "g-edge", d: curve(p) }),
+        svg("path", { class: "g-edge" + (both ? " both-ways" : ""), d: curve(p) }),
         lines.length ? svg("text", { x: mid.x, y: mid.y - (lines.length - 1) * 7, "text-anchor": "middle" },
           lines.map(function (t, i) { return svg("tspan", { x: mid.x, dy: i === 0 ? 0 : 14, class: i === lines.length - 1 && tech ? "tech" : null, text: t }); })) : null,
-        svg("title", { text: rels.map(function (rel) { return rel.description + (rel.technology ? " [" + rel.technology + "]" : "") + " — " + plural(rel.sources.length, "source"); }).join("\n") }));
+        svg("title", { text: rels.map(function (rel) {
+          return (both ? c4Name(rel.from) + " → " + c4Name(rel.to) + ": " : "") + rel.description + (rel.technology ? " [" + rel.technology + "]" : "") + " — " + plural(rel.sources.length, "source");
+        }).join("\n") }));
       edgeEls.push(group);
       edgesLayer.appendChild(group);
       [rels[0].from, rels[0].to].forEach(function (end, i) {
@@ -798,8 +897,7 @@
           : null,
         find,
         quiet ? el("label", { class: "c4-labels" }, el("input", { type: "checkbox", on: { change: function (ev) { canvas.world.classList.toggle("c4-quiet", !ev.target.checked); } } }), " All labels") : null,
-        zoomButtons(canvas),
-        el("button", { type: "button", title: "Actual size: the diagram's text at its normal size", on: { click: canvas.actualSize } }, "1:1")),
+        zoomButtons(canvas, el("button", { type: "button", title: "Actual size: the diagram's text at its normal size", on: { click: canvas.actualSize } }, "1:1"))),
       el("div", { class: "c4-body" }, sidebar, host)
     ]);
     host.appendChild(canvas.svg);
@@ -829,7 +927,7 @@
       updateLevels();
       if (c4Viewport[v.id]) canvas.setView(c4Viewport[v.id]);
     }
-    viewLeave = function () { c4Viewport[v.id] = canvas.getView(); };
+    viewLeave = function () { c4Viewport[v.id] = canvas.isFitted() ? null : canvas.getView(); };
   }
 
   // ---------- Overview ----------
@@ -927,9 +1025,24 @@
       apply();
     }
     function apply() { if (!pending) { pending = true; requestAnimationFrame(flush); } }
+    // Until the view is moved, the whole diagram is shown, above the legend laid over the bottom of the graph:
+    // fitted again when the window changes size.
+    var fitted = true;
+    function fitView() {
+      var r = box();
+      if (!r.width || !r.height) { view.x = full.x; view.y = full.y; view.w = full.w; view.h = full.h; return; }
+      var legend = root.parentNode && root.parentNode.querySelector(".legend");
+      var inset = legend && legend.offsetHeight ? legend.offsetHeight + 12 : 0;
+      var free = Math.max(r.height - inset, r.height / 2);
+      var s = Math.min(r.width / full.w, free / full.h);
+      view.w = r.width / s; view.h = r.height / s;
+      view.x = full.x - (view.w - full.w) / 2;
+      view.y = full.y - (free / s - full.h) / 2;
+    }
     function flush() {
       pending = false;
       if (moving) { transform(); return; }
+      if (fitted) fitView();
       root.style.transform = "";
       drawn = { x: view.x, y: view.y, w: view.w, h: view.h };
       root.setAttribute("viewBox", view.x + " " + view.y + " " + view.w + " " + view.h);
@@ -973,6 +1086,7 @@
     // Zoomed in at most to three screen pixels per unit (beyond that text is drawn slowly and nothing more shows),
     // and out to eight times the whole diagram.
     function zoom(factor, cx, cy) {
+      fitted = false;
       var r = box();
       var nw = Math.min(Math.max(view.w * factor, 80, r.width ? r.width / 3 : 0), full.w * 8);
       var f = nw / view.w;
@@ -1008,6 +1122,7 @@
       var dx = e.clientX - drag.x, dy = e.clientY - drag.y;
       if (Math.abs(dx) + Math.abs(dy) > 3) drag.moved = true;
       if (!drag.moved) return;
+      fitted = false;
       view.x = drag.vx - dx * drag.scale;
       view.y = drag.vy - dy * drag.scale;
       move();
@@ -1029,29 +1144,39 @@
       track: function (node, x0, y0, x1, y1) { tracked.push({ el: node, x0: x0, y0: y0, x1: x1, y1: y1, out: false }); culled = null; apply(); },
       zoomIn: function () { zoom(1 / 1.3, view.x + view.w / 2, view.y + view.h / 2); apply(); },
       zoomOut: function () { zoom(1.3, view.x + view.w / 2, view.y + view.h / 2); apply(); },
-      fit: function () { view.x = full.x; view.y = full.y; view.w = full.w; view.h = full.h; apply(); },
+      fit: function () { fitted = true; apply(); },
+      // Whether the whole diagram is shown as it first was: nothing to remember about the view.
+      isFitted: function () { return fitted; },
       getView: function () { return { x: view.x, y: view.y, w: view.w, h: view.h }; },
-      setView: function (v) { view.x = v.x; view.y = v.y; view.w = v.w; view.h = v.h; apply(); },
+      setView: function (v) { fitted = false; view.x = v.x; view.y = v.y; view.w = v.w; view.h = v.h; apply(); },
       // One unit of the diagram to one screen pixel, around the centre of the view.
       actualSize: function () {
         var r = box();
         if (!r.width) return;
+        fitted = false;
         var cx = view.x + view.w / 2, cy = view.y + view.h / 2;
         view.w = r.width; view.h = r.height; view.x = cx - view.w / 2; view.y = cy - view.h / 2; apply();
       },
       focus: function (x, y, w, h, minW, minH) {
+        fitted = false;
         var m = 60, vw = Math.max(w + 2 * m, minW || 300), vh = Math.max(h + 2 * m, minH || 200);
         view.x = x + w / 2 - vw / 2; view.y = y + h / 2 - vh / 2; view.w = vw; view.h = vh; apply();
       }
     };
   }
 
-  function zoomButtons(canvas) {
-    return [
+  // The zoom buttons, kept together when the toolbar wraps; `extra` joins them (the C4 view's 1:1).
+  function zoomButtons(canvas, extra) {
+    return el("span", { class: "zoom-buttons", role: "group", "aria-label": "Zoom" },
       el("button", { type: "button", "aria-label": "Zoom in", on: { click: canvas.zoomIn } }, "+"),
       el("button", { type: "button", "aria-label": "Zoom out", on: { click: canvas.zoomOut } }, "−"),
-      el("button", { type: "button", on: { click: canvas.fit } }, "Fit")
-    ];
+      el("button", { type: "button", on: { click: canvas.fit } }, "Fit"),
+      extra || null);
+  }
+
+  // A toolbar's explanation: one line, cut short with an ellipsis where the toolbar has no room, in full on hover.
+  function toolbarNote(text) {
+    return el("span", { class: "muted toolbar-note", title: text }, text);
   }
 
   function nodeText(label, maxWidth) {
@@ -1087,7 +1212,7 @@
     });
 
     append(page, [
-      el("div", { class: "toolbar" }, el("strong", null, "Projects"), el("span", { class: "muted" }, "Arrows point from a project to the projects it references. Select a project to open its " + unitWord.many.toLowerCase() + "."), el("span", { class: "spacer" }), zoomButtons(canvas)),
+      el("div", { class: "toolbar" }, el("strong", null, "Projects"), toolbarNote("Arrows point from a project to the projects it references. Select a project to open its " + unitWord.many.toLowerCase() + "."), zoomButtons(canvas)),
       host
     ]);
     host.appendChild(canvas.svg);
@@ -1562,9 +1687,9 @@
     append(page, [
       el("div", { class: "toolbar" },
         el("strong", null, "Flow"), search,
-        el("span", { class: "muted" }, "Routes enter at the top, run through the " + unitWord.many.toLowerCase() + " that handle them and those they use, and leave as side-effects at the bottom. " +
-          plural(handlers, "handler") + ", " + plural(exitCards, "kind of exit", "kinds of exit") + " by " + unitWord.one.toLowerCase() + "."),
-        el("span", { class: "spacer" }), zoomButtons(canvas)),
+        toolbarNote(plural(handlers, "handler") + ", " + plural(exitCards, "kind of exit", "kinds of exit") + " by " + unitWord.one.toLowerCase() +
+          ". Routes enter at the top, run through the " + unitWord.many.toLowerCase() + " that handle them and those they use, and leave as side-effects at the bottom."),
+        zoomButtons(canvas)),
       host
     ]);
     host.appendChild(canvas.svg);
