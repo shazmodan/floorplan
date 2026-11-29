@@ -94,6 +94,10 @@ let private analyze (options: AnalyzeOptions) =
 
 [<EntryPoint>]
 let main argv =
+    // A solution's process of a landscape run (SolutionProcess): its parent reads its output as UTF-8.
+    if not (String.IsNullOrEmpty(Environment.GetEnvironmentVariable SolutionProcess.lockVariable)) then
+        Console.OutputEncoding <- Text.UTF8Encoding false
+
     let parser =
         ArgumentParser.Create<Command>(programName = "floorplan", errorHandler = ProcessExiter())
 

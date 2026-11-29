@@ -166,7 +166,7 @@ let private noProjects (solution: LoadedSolution) =
 let run (log: string -> unit) (options: AnalyzeOptions) : Result<Outcome, string> =
     let loadOptions = loadOptionsOf options
 
-    match SolutionLoader.load loadOptions options.Path with
+    match SolutionProcess.inLoadingTurn (fun () -> SolutionLoader.load loadOptions options.Path) with
     | Error e -> Error(SolutionLoader.describe e)
     | Ok solution when solution.Projects.IsEmpty -> Error(noProjects solution)
     | Ok solution ->
@@ -279,19 +279,16 @@ let writeLandscape (options: AnalyzeOptions) (landscape: Landscape) (analyzed: L
     with e ->
         Error $"Could not write output: {e.Message}"
 
-/// Analyzes every solution of a folder of solutions, one after the other, and writes each one's site (or JSON) under
-/// solutions/<slug>/, and the landscape beside them.
+/// Analyzes every solution of a folder of solutions, each in a floorplan process of its own (SolutionProcess), and
+/// writes each one's site (or JSON) under solutions/<slug>/, and the landscape beside them.
 let runLandscape (log: string -> unit) (options: AnalyzeOptions) (found: Discovery.FoundSolutions) : Result<LandscapeOutcome, string> =
     match chooseSolutions options found with
     | Error e -> Error e
     | Ok files ->
         let root = Path.GetFullPath(defaultArg options.Path Environment.CurrentDirectory)
-        let store = if options.Cache then Caching.Store(Some(Caching.defaultDirectory ())) else Caching.Store.Disabled
-        let loadOptions = loadOptionsOf options
 
-        // Loading builds the solution and evaluates its projects with MSBuild in this process, which is not safe
-        // on two threads at once, and solutions in one folder often share projects: one solution loads at a time.
-        let loading = obj ()
+        // Solutions in one folder often share projects: their processes take turns to build and load.
+        let lockFile = Path.Combine(Path.GetTempPath(), $"floorplan-load-{Guid.NewGuid():N}.lock")
 
         // A solution analyzed, and whether some of it could not be.
         let analyzeOne (i: int) (file: string) =
@@ -300,20 +297,16 @@ let runLandscape (log: string -> unit) (options: AnalyzeOptions) (found: Discove
             log prefix
             let say (message: string) = log $"{prefix}: {message}"
 
-            Progress.within prefix (fun () ->
-                let model, partly =
-                    try
-                        match lock loading (fun () -> SolutionLoader.load loadOptions (Some file)) with
-                        | Error e -> Error(SolutionLoader.describe e), false
-                        | Ok solution when solution.Projects.IsEmpty -> Error(noProjects solution), false
-                        | Ok solution -> Ok(buildModel say store options.Catalogs options.Show solution), not solution.Failures.IsEmpty
-                    with e ->
-                        Error $"The analysis failed: {e.Message}", false
+            let model, partly =
+                try
+                    SolutionProcess.analyze say options lockFile file
+                with e ->
+                    Error $"The analysis failed: {e.Message}", false
 
-                ({ File = file; Model = model }: Landscape.Analyzed), partly || Result.isError model)
+            ({ File = file; Model = model }: Landscape.Analyzed), partly || Result.isError model
 
-        // With --parallel n, n workers each take the next solution, from loading to its model, so at most n are in
-        // memory. Workers of their own, not the thread pool's, which the analysis uses.
+        // With --parallel n, n workers each take the next solution and wait for its process, so at most n are in
+        // memory.
         let results =
             if options.Parallel <= 1 then
                 files |> List.mapi analyzeOne
@@ -331,7 +324,7 @@ let runLandscape (log: string -> unit) (options: AnalyzeOptions) (found: Discove
 
                 let threads =
                     [ for _ in 1 .. min options.Parallel all.Length ->
-                          let t = System.Threading.Thread(worker, 64 * 1024 * 1024)
+                          let t = System.Threading.Thread(worker)
                           t.Start()
                           t ]
 
@@ -341,6 +334,11 @@ let runLandscape (log: string -> unit) (options: AnalyzeOptions) (found: Discove
                 List.ofArray done'
 
         let analyzed = results |> List.map fst
+        try
+            File.Delete lockFile
+        with _ ->
+            ()
+
         let failures = results |> List.exists snd
 
         log "Deriving the landscape"
