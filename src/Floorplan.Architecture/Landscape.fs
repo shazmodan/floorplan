@@ -247,11 +247,11 @@ let private names (host: string) (name: string) =
 let containerId (slug: string) (solutionContainer: string) =
     $"container:{slug}/{solutionContainer.Substring 10}"
 
-/// What names a system of its own (a host, a library, a person) is one element in the landscape, which the systems
-/// that use it share; anything else (the file system, "a database", "HTTP services whose address is not known")
-/// is each system's own.
+/// What names a system of its own (a host, a library, a person, a database its connection strings name) is one
+/// element in the landscape, which the systems that use it share; anything else (the file system, "a database",
+/// "HTTP services whose address is not known") is each system's own.
 let private externalId (slug: string) (id: string) =
-    if id.StartsWith "external:http:" || id.StartsWith "external:library:" || id.StartsWith "person:" then id
+    if id.StartsWith "external:http:" || id.StartsWith "external:library:" || id.StartsWith "external:database:" || id.StartsWith "person:" then id
     else $"{id}@{slug}"
 
 /// A solution of the landscape with what matching needs of it.
@@ -477,122 +477,14 @@ let private sharedFolders (parts: Part list) : Map<string, string * string> =
         us |> List.map (fun (_, _, _, source) -> source, ($"external:folder:{key}", name)))
     |> Map.ofList
 
-/// The databases more than one system uses (docs/landscape-plan.md, "Matching", step 5): the same server and
-/// database in the connection strings of their connections (ConnectionString.database). Each source that uses one,
-/// with its element's id and the database's name: the connections opened to it, and every other database use of a
-/// project whose connections all name that one database.
+/// The databases more than one system uses (docs/landscape-plan.md, "Matching", step 5), as Databases.named finds
+/// them: each source ("<slug>:<exit point id>") that uses one, with its element's id and the database's name.
 let private sharedDatabases (parts: Part list) : Map<string, string * string> =
-    let projectOf (p: Part) =
-        let units = p.Model.Units |> List.map (fun u -> u.Id, u.ProjectId) |> Map.ofList
-        fun (x: ExitPoint) -> units.TryFind x.Unit
-
-    // Each known connection: its database, the solution, the project and the source.
-    let connections =
-        [ for p in parts do
-              let project = projectOf p
-
-              for x in p.Model.ExitPoints |> List.filter (shown p.Model) do
-                  match x.Category, x.Payload, x.Connection with
-                  | EffectCategory.Database, Some { Role = "connection"; Kind = PayloadKind.Literal; Value = Some text }, _
-                  | EffectCategory.Database, _, Some text ->
-                      match ConnectionString.database text with
-                      | Some(key, name) -> yield key, name, p.Slug, project x, $"{p.Slug}:{x.Id}"
-                      | None -> ()
-                  | _ -> () ]
-
-    let shared =
-        connections
-        |> List.groupBy (fun (key, _, _, _, _) -> key)
-        |> List.filter (fun (_, cs) -> (cs |> List.map (fun (_, _, slug, _, _) -> slug) |> List.distinct).Length >= 2)
-        |> List.map (fun (key, cs) ->
-            let _, name, _, _, _ = cs.Head
-            key, ($"external:database:{key}", name))
-        |> Map.ofList
-
-    // A project whose connections all name one shared database: its other database uses go there as well. A
-    // project with no connection of its own (a library whose Entity Framework Core context the application
-    // registers) does the same with its solution's connections.
-    let onlyOne (cs: (string * string * string * string option * string) list) =
-        match cs |> List.map (fun (key, _, _, _, _) -> key) |> List.distinct with
-        | [ key ] when shared.ContainsKey key -> Some shared[key]
-        | _ -> None
-
-    let only =
-        connections
-        |> List.groupBy (fun (_, _, slug, project, _) -> slug, project)
-        |> List.choose (fun ((slug, project), cs) ->
-            match project, onlyOne cs with
-            | Some project, Some element -> Some((slug, project), element)
-            | _ -> None)
-        |> Map.ofList
-
-    // Every connection made, whether or not its database is known: the solution, its project and its Entity
-    // Framework Core context. A dependency's call that opens its own (Dapper's) is one.
-    let made =
-        [ for p in parts do
-              let project = projectOf p
-
-              for x in p.Model.ExitPoints |> List.filter (shown p.Model) do
-                  match x.Category, x.Payload, x.Connection with
-                  | EffectCategory.Database, Some { Role = "connection" }, _
-                  | EffectCategory.Database, _, Some _ -> yield p.Slug, project x, x.Context
-                  | _ -> () ]
-
-    // Projects that make a connection of their own.
-    let connected =
-        made |> List.choose (fun (slug, project, _) -> project |> Option.map (fun pr -> slug, pr)) |> Set.ofList
-
-    // A context given connection strings that all name one shared database: the calls made on it go there, whatever
-    // other databases its project or solution connects to. A context given another (or one not known) has its calls
-    // go to no shared database.
-    let contextOf =
-        let ids = parts |> List.map (fun p -> p.Slug, p.Model.ExitPoints |> List.map (fun x -> $"{p.Slug}:{x.Id}", x.Context) |> Map.ofList) |> Map.ofList
-        let contextOfSource (slug: string) (source: string) = ids[slug].TryFind source |> Option.flatten
-
-        let known =
-            connections
-            |> List.choose (fun ((_, _, slug, _, source) as c) -> contextOfSource slug source |> Option.map (fun context -> (slug, context), c))
-            |> List.groupBy fst
-            |> List.map (fun (k, cs) -> k, onlyOne (List.map snd cs))
-            |> Map.ofList
-
-        made
-        |> List.choose (fun (slug, _, context) -> context |> Option.map (fun c -> slug, c))
-        |> List.distinct
-        |> List.map (fun k -> k, known.TryFind k |> Option.flatten)
-        |> Map.ofList
-
-    let solutionOnly =
-        connections
-        |> List.groupBy (fun (_, _, slug, _, _) -> slug)
-        |> List.choose (fun (slug, cs) -> onlyOne cs |> Option.map (fun element -> slug, element))
-        |> Map.ofList
-
-    let databaseOf slug project =
-        match only.TryFind(slug, project) with
-        | Some element -> Some element
-        | None when not (connected.Contains(slug, project)) -> solutionOnly.TryFind slug
-        | None -> None
-
-    [ for (key, _, _, _, source) in connections do
-          match shared.TryFind key with
-          | Some element -> yield source, element
-          | None -> ()
-
-      for p in parts do
-          let project = projectOf p
-
-          for x in p.Model.ExitPoints |> List.filter (shown p.Model) do
-              // A call that opens its own connection (Dapper's) goes where that connection goes, above.
-              if x.Category = EffectCategory.Database && x.Connection.IsNone then
-                  let element =
-                      match x.Context |> Option.bind (fun c -> contextOf.TryFind(p.Slug, c)) with
-                      | Some ofContext -> ofContext
-                      | None -> project x |> Option.bind (databaseOf p.Slug)
-
-                  match element with
-                  | Some element -> yield $"{p.Slug}:{x.Id}", element
-                  | None -> () ]
+    parts
+    |> List.map (fun p -> ({ Slug = p.Slug; Model = p.Model }: Databases.Solution))
+    |> Databases.named (fun slugs -> slugs.Length >= 2)
+    |> Map.toList
+    |> List.map (fun ((slug, id), element) -> $"{slug}:{id}", element)
     |> Map.ofList
 
 /// What a source of the landscape is, as its solution's site shows it.
@@ -677,6 +569,8 @@ let private architectureOf (file: LandscapeFile) (parts: Part list) =
                       yield { e with Id = id; Name = name; Sources = e.Sources |> List.map (fun s -> $"{p.Slug}:{s}") } ]
         |> List.groupBy (fun e -> e.Id)
         |> List.map (fun (_, es) -> { es.Head with Sources = es |> List.collect (fun e -> e.Sources) |> List.distinct |> List.sort })
+        // A database the systems name themselves is the shared one when more than one uses it.
+        |> List.filter (fun e -> not (shared |> List.exists (fun s -> s.Id = e.Id)))
         |> List.append shared
 
     // Each solution's relationships between the elements the landscape shows, without the calls matched to another

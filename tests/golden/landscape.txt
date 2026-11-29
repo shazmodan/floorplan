@@ -21,8 +21,8 @@ container:billing/Billing.Api -> external:database:db.internal:5432/ledger | rea
 container:billing/Billing.Api -> external:folder:/srv/exchange | writes files | - | 1 sources
 container:orders/Orders.Api -> container:billing/Billing.Api | sends HTTP requests to /invoices/{id} | HTTP | 2 sources
 container:orders/Orders.Api -> container:shipping/Shipping.Worker | sends messages to shipments | RabbitMQ.Client | 2 sources
-container:orders/Orders.Api -> external:database:db.internal:5432/ledger | reads and writes data | - | 2 sources
-container:orders/Orders.Api -> external:database:stock-db.internal/stock | reads and writes data | - | 3 sources
+container:orders/Orders.Api -> external:database:db.internal:5432/ledger | reads and writes data | Microsoft.EntityFrameworkCore | 2 sources
+container:orders/Orders.Api -> external:database:stock-db.internal/stock | reads and writes data | Microsoft.EntityFrameworkCore | 3 sources
 container:orders/Orders.Api -> external:http:inventory.example.net | sends HTTP requests | HTTP | 1 sources
 container:orders/Orders.Api -> external:network@orders | sends and receives over the network | RabbitMQ.Client | 1 sources
 container:shipping/Shipping.Worker -> container:orders/Orders.Api | sends HTTP requests to /orders/{id}/delivered | HTTP | 2 sources
@@ -39,8 +39,8 @@ view context | context of landscape | 7 elements | 1356 x 691
   system:billing -> external:database:db.internal:5432/ledger | reads and writes data | - | 2 sources
   system:billing -> external:folder:/srv/exchange | writes files | - | 1 sources
   system:billing -> system:orders | sends HTTP requests to /orders/{id} | HTTP | 2 sources
-  system:orders -> external:database:db.internal:5432/ledger | reads and writes data | - | 2 sources
-  system:orders -> external:database:stock-db.internal/stock | reads and writes data | - | 3 sources
+  system:orders -> external:database:db.internal:5432/ledger | reads and writes data | Microsoft.EntityFrameworkCore | 2 sources
+  system:orders -> external:database:stock-db.internal/stock | reads and writes data | Microsoft.EntityFrameworkCore | 3 sources
   system:orders -> system:billing | sends HTTP requests to /invoices/{id} | HTTP | 2 sources
   system:orders -> system:shipping | sends messages to shipments | RabbitMQ.Client | 2 sources
   system:shipping -> external:database:db.internal:5432/ledger | reads and writes data | - | 1 sources
@@ -54,8 +54,8 @@ view context-all | context of landscape | 11 elements | 1680 x 691
   system:billing -> external:database:db.internal:5432/ledger | reads and writes data | - | 2 sources
   system:billing -> external:folder:/srv/exchange | writes files | - | 1 sources
   system:billing -> system:orders | sends HTTP requests to /orders/{id} | HTTP | 2 sources
-  system:orders -> external:database:db.internal:5432/ledger | reads and writes data | - | 2 sources
-  system:orders -> external:database:stock-db.internal/stock | reads and writes data | - | 3 sources
+  system:orders -> external:database:db.internal:5432/ledger | reads and writes data | Microsoft.EntityFrameworkCore | 2 sources
+  system:orders -> external:database:stock-db.internal/stock | reads and writes data | Microsoft.EntityFrameworkCore | 3 sources
   system:orders -> external:http:inventory.example.net | sends HTTP requests | HTTP | 1 sources
   system:orders -> external:network@orders | sends and receives over the network | RabbitMQ.Client | 1 sources
   system:orders -> system:billing | sends HTTP requests to /invoices/{id} | HTTP | 2 sources
@@ -71,8 +71,8 @@ view containers | containers of landscape | 7 elements | 1524 x 666
   container:billing/Billing.Api -> external:folder:/srv/exchange | writes files | - | 1 sources
   container:orders/Orders.Api -> container:billing/Billing.Api | sends HTTP requests to /invoices/{id} | HTTP | 2 sources
   container:orders/Orders.Api -> container:shipping/Shipping.Worker | sends messages to shipments | RabbitMQ.Client | 2 sources
-  container:orders/Orders.Api -> external:database:db.internal:5432/ledger | reads and writes data | - | 2 sources
-  container:orders/Orders.Api -> external:database:stock-db.internal/stock | reads and writes data | - | 3 sources
+  container:orders/Orders.Api -> external:database:db.internal:5432/ledger | reads and writes data | Microsoft.EntityFrameworkCore | 2 sources
+  container:orders/Orders.Api -> external:database:stock-db.internal/stock | reads and writes data | Microsoft.EntityFrameworkCore | 3 sources
   container:shipping/Shipping.Worker -> container:orders/Orders.Api | sends HTTP requests to /orders/{id}/delivered | HTTP | 2 sources
   container:shipping/Shipping.Worker -> external:database:db.internal:5432/ledger | reads and writes data | - | 1 sources
   container:shipping/Shipping.Worker -> external:database:stock-db.internal/stock | reads and writes data | Dapper | 2 sources
@@ -89,8 +89,8 @@ view containers:orders | containers of system:orders | 8 elements | 1104 x 691
   container:billing/Billing.Api -> container:orders/Orders.Api | sends HTTP requests to /orders/{id} | HTTP | 2 sources
   container:orders/Orders.Api -> container:billing/Billing.Api | sends HTTP requests to /invoices/{id} | HTTP | 2 sources
   container:orders/Orders.Api -> container:shipping/Shipping.Worker | sends messages to shipments | RabbitMQ.Client | 2 sources
-  container:orders/Orders.Api -> external:database:db.internal:5432/ledger | reads and writes data | - | 2 sources
-  container:orders/Orders.Api -> external:database:stock-db.internal/stock | reads and writes data | - | 3 sources
+  container:orders/Orders.Api -> external:database:db.internal:5432/ledger | reads and writes data | Microsoft.EntityFrameworkCore | 2 sources
+  container:orders/Orders.Api -> external:database:stock-db.internal/stock | reads and writes data | Microsoft.EntityFrameworkCore | 3 sources
   container:orders/Orders.Api -> external:http:inventory.example.net | sends HTTP requests | HTTP | 1 sources
   container:orders/Orders.Api -> external:network@orders | sends and receives over the network | RabbitMQ.Client | 1 sources
   container:shipping/Shipping.Worker -> container:orders/Orders.Api | sends HTTP requests to /orders/{id}/delivered | HTTP | 2 sources

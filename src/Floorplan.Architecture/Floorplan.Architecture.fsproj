@@ -3,6 +3,7 @@
     <Description>The C4 model of an analyzed solution, derived from the analysis model (docs/c4-plan.md).</Description>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="Databases.fs" />
     <Compile Include="C4.fs" />
     <Compile Include="Landscape.fs" />
   </ItemGroup>
