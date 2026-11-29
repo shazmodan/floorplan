@@ -350,3 +350,14 @@ What the prototype found on the fixtures:
   time behind a lock. Progress reports carry their solution (`Progress.within`, an `AsyncLocal`). On the whole
   `tests/fixtures` folder (nine solutions): 273 s and 4.2 GB one at a time, 163 s and 7.2 GB with 2, 145 s and
   5.8 GB with 4 (the C# solution is most of the run); every output file identical to the run one at a time.
+- 2026-11-29, one process per solution. On the owner's folder of solutions the builds failed: Ionide's `Init.init`
+  sets MSBuild's variables (`MSBUILD_EXE_PATH`, `MSBuildSDKsPath`, ...) in the process for the SDK of the
+  solution's folder, and they reached the next solution's `dotnet build`, which then built with that SDK; with
+  different SDKs pinned in global.json its restore failed, with no error at the default verbosity.
+  `SolutionLoader.load` now gives the variables back, and a silent failure is explained by a detailed restore.
+  MSBuild itself, though, is loaded into a process once, for the first solution. So each solution is now analyzed
+  in a floorplan process of its own (`SolutionProcess`: `dotnet exec floorplan.dll analyze <solution> --format
+  json` with the landscape's options), whose model the landscape reads back; its steps are relayed with the
+  solution's prefix, and its `error:` message is the solution's failure. The processes still take turns to build
+  and load, through a lock file named in `FLOORPLAN_LOAD_LOCK`, as solutions often share projects; `--parallel n`
+  waits for n processes at once.

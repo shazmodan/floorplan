@@ -47,6 +47,55 @@ let tests =
                   Expect.isFalse o.Build "no build"
           }
 
+          test "a solution's process of a landscape is given the landscape's options" {
+              let options =
+                  { Options.defaults with
+                      Path = Some "landscape"
+                      Include = [ "A"; "B" ]
+                      Exclude = [ "C" ]
+                      Solutions = [ "One" ]
+                      ExcludeSolutions = [ "Two" ]
+                      Parallel = 3
+                      IncludeTests = true
+                      Framework = Some "net8.0"
+                      Configuration = "Release"
+                      SingleFile = true
+                      Catalogs = [ "x.json" ]
+                      Show = [ EffectCategory.Environment; EffectCategory.Nondeterminism ]
+                      Build = false
+                      Cache = false
+                      Quiet = true }
+
+              // What it is asked to analyze and write; it shows its steps, which the landscape relays.
+              let expected =
+                  { options with
+                      Path = Some "One.sln"
+                      Output = "out"
+                      Format = Json
+                      Solutions = []
+                      ExcludeSolutions = []
+                      Parallel = 1
+                      SingleFile = false
+                      Catalogs = [ Path.GetFullPath "x.json" ]
+                      Quiet = false }
+
+              Expect.equal (parse (SolutionProcess.arguments options "One.sln" "out")) (Ok expected) "parses back"
+              Expect.equal (parse (SolutionProcess.arguments Options.defaults "One.sln" "out")) (Ok { Options.defaults with Path = Some "One.sln"; Output = "out"; Format = Json }) "defaults"
+          }
+
+          test "a solution's process: its steps are relayed, and why it wrote no model is its error" {
+              Expect.equal (SolutionProcess.progressStep "[ 12.3s] Building B.sln") (Some "Building B.sln") "a step"
+              Expect.equal (SolutionProcess.progressStep "[123.0s] Done") (Some "Done") "a later one"
+              Expect.isNone (SolutionProcess.progressStep "2 projects, 2 units") "not a step"
+
+              let lines = [ "2 projects"; "error: No project could be analyzed."; "  A.csproj: The project did not build." ]
+              Expect.equal (SolutionProcess.failureOf 1 lines) "No project could be analyzed.\n  A.csproj: The project did not build." "its error"
+
+              let crashed = SolutionProcess.failureOf -532462766 [ "Unhandled exception. System.Exception: boom" ]
+              Expect.stringStarts crashed "The analysis process exited with code -532462766." "a crash"
+              Expect.stringContains crashed "boom" "with what it wrote"
+          }
+
           test "defaults" {
               match parse [ "analyze" ] with
               | Error e -> failtest e
