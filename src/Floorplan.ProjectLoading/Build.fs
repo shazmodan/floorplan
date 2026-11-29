@@ -69,6 +69,65 @@ let private run (arguments: string list) (log: (string * (string -> unit)) optio
 
 let dotnet (arguments: string list) : CommandResult = run arguments None
 
+/// The variables Ionide's `Init.init` sets in this process to point MSBuild at the SDK of a solution's folder. The
+/// first three also steer a `dotnet build` started with them; DOTNET_HOST_PATH only names dotnet itself.
+let msbuildVariables =
+    [ "MSBUILD_EXE_PATH"; "MSBuildExtensionsPath"; "MSBuildSDKsPath"; "DOTNET_HOST_PATH" ]
+
+/// An MSBuild, NuGet or compiler error with its code: "error MSB4236:", "error NU1101:", or "Errors: MSB4276:" as
+/// a detailed log lists the errors an evaluation inside a task gave.
+let private errorLine = Regex(@"\b(error|Errors:)\s+[A-Z]{2,}\d{3,}:", RegexOptions.Compiled)
+
+/// The distinct error lines of MSBuild output, trimmed, in order.
+let errorLines (output: string) =
+    output.Split('\n')
+    |> Array.map (fun l -> l.Trim())
+    |> Array.filter errorLine.IsMatch
+    |> Array.distinct
+    |> Array.toList
+
+/// What to add to a failed build's output when MSBuild reported no error. A restore that fails while it evaluates
+/// the solution says why only at detailed verbosity, so `detailedRestore` runs one to find out; the MSBuild
+/// variables set in the environment are named, since they make `dotnet` build with another SDK.
+let explainSilentFailure (path: string) (detailedRestore: unit -> string) (environment: string -> string) =
+    let found = errorLines (detailedRestore ())
+
+    let variables =
+        msbuildVariables
+        |> List.filter ((<>) "DOTNET_HOST_PATH")
+        |> List.choose (fun v ->
+            match environment v with
+            | null
+            | "" -> None
+            | value -> Some $"\n  {v}={value}")
+
+    let reason =
+        match found with
+        | [] -> $"MSBuild failed without reporting an error. `dotnet build \"{path}\" -v d` shows more."
+        | lines ->
+            let quoted = lines |> List.map (fun l -> $"\n  {l}") |> String.concat ""
+            $"MSBuild failed without reporting an error; a detailed restore says:{quoted}"
+
+    let environmentNote =
+        if variables.IsEmpty then
+            ""
+        else
+            let listed = String.concat "" variables
+            $"\nThese variables, set in the environment, point MSBuild at a particular SDK:{listed}"
+
+    reason + environmentNote
+
+/// A failed command's result, with an explanation added when MSBuild gave no error.
+let private explained (path: string) (result: CommandResult) =
+    if result.ExitCode = 0 || not (errorLines result.Output).IsEmpty then
+        result
+    else
+        let detailedRestore () =
+            (dotnet [ "restore"; path; "-v"; "d"; "-nologo" ]).Output
+
+        let note = explainSilentFailure path detailedRestore Environment.GetEnvironmentVariable
+        { result with Output = $"{result.Output.TrimEnd()}\n\n{note}" }
+
 /// A project MSBuild has built, as its minimal log says: "  Name -> path".
 let private built = Regex(@"^\s+(\S+) -> (.+)$", RegexOptions.Compiled)
 
@@ -94,10 +153,19 @@ let build (path: string) (configuration: string) =
             let target = if framework.StartsWith "net" then $" for {framework}" else ""
             Progress.report $"Built {m.Groups[1].Value}{target} ({count.Value} so far)"
 
-    run
-        [ "build"; path; "-c"; configuration; "-v"; "q"; "-nologo"; "-clp:NoSummary;ErrorsOnly"
-          $"-flp:logfile={log};verbosity=minimal" ]
-        (Some(log, onLine))
+    let result =
+        run
+            [ "build"; path; "-c"; configuration; "-v"; "q"; "-nologo"; "-clp:NoSummary;ErrorsOnly"
+              $"-flp:logfile={log};verbosity=minimal" ]
+            (Some(log, onLine))
+
+    // The log is deleted once the build is done: the line that names it would point nowhere.
+    let output =
+        result.Output.Split('\n')
+        |> Array.filter (fun l -> not (l.TrimStart().StartsWith "FileLogger wrote to:"))
+        |> String.concat "\n"
+
+    { result with Output = output } |> explained path
 
 let restore (path: string) =
-    dotnet [ "restore"; path; "-v"; "q"; "-nologo" ]
+    dotnet [ "restore"; path; "-v"; "q"; "-nologo" ] |> explained path

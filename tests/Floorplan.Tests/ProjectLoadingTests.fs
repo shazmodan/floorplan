@@ -1,5 +1,6 @@
 module Floorplan.Tests.ProjectLoadingTests
 
+open System
 open System.IO
 open Expecto
 open Floorplan.Model
@@ -87,6 +88,64 @@ let tests =
                   let names = solution.Projects |> List.map (fun p -> p.Name) |> List.sort
                   Expect.equal names [ "Shop.Core"; "Shop.Worker" ] "closure"
               | Error e -> failtest (SolutionLoader.describe e)
+          }
+
+          test "loading leaves the environment's MSBuild variables as it found them" {
+              // Ionide's Init.init sets them for the SDK of the solution's folder; left set, they would make the next
+              // solution's dotnet build use that SDK.
+              let saved = Build.msbuildVariables |> List.map (fun v -> v, Environment.GetEnvironmentVariable v)
+
+              try
+                  for v in Build.msbuildVariables do
+                      Environment.SetEnvironmentVariable(v, null)
+
+                  match SolutionLoader.load { LoadOptions.defaults with Build = false } (Some(Fixtures.path "Shop/Shop.slnx")) with
+                  | Ok solution -> Expect.isNonEmpty solution.Projects "loaded"
+                  | Error e -> failtest (SolutionLoader.describe e)
+
+                  let left =
+                      Build.msbuildVariables |> List.filter (fun v -> Environment.GetEnvironmentVariable v <> null)
+
+                  Expect.isEmpty left "no MSBuild variable left set"
+              finally
+                  for v, value in saved do
+                      Environment.SetEnvironmentVariable(v, value)
+          }
+
+          test "error lines are MSBuild, NuGet and compiler errors with a code" {
+              let output =
+                  String.concat
+                      "\n"
+                      [ "  Errors: MSB4276: The default SDK resolver failed to resolve SDK \"X\"."
+                        "C:\\a\\A.csproj : error NU1101: Unable to find package Nope."
+                        "  Errors: MSB4276: The default SDK resolver failed to resolve SDK \"X\"."
+                        "Property reassignment: $(TreatWarningsAsErrors)=\"false\""
+                        "    0 Error(s)"
+                        "Build FAILED." ]
+
+              Expect.equal
+                  (Build.errorLines output)
+                  [ "Errors: MSB4276: The default SDK resolver failed to resolve SDK \"X\"."
+                    "C:\\a\\A.csproj : error NU1101: Unable to find package Nope." ]
+                  "distinct, trimmed error lines only"
+          }
+
+          test "a build that fails without an error is explained by a detailed restore" {
+              let detailed () =
+                  "Restoring...\n       Errors: MSB4276: The default SDK resolver failed to resolve SDK \"X\".\nBuild FAILED."
+
+              let noVariables (_: string) : string = null
+              let note = Build.explainSilentFailure "B.sln" detailed noVariables
+              Expect.stringContains note "a detailed restore says:\n  Errors: MSB4276" "quotes the restore's error"
+              Expect.isFalse (note.Contains "variables") "no variable set, none named"
+
+              let sdk = function
+                  | "MSBuildSDKsPath" -> @"C:\dotnet\sdk\8.0.112\Sdks"
+                  | _ -> null
+
+              let note = Build.explainSilentFailure "B.sln" (fun () -> "Build FAILED.") sdk
+              Expect.stringContains note "`dotnet build \"B.sln\" -v d` shows more" "no reason found: how to see more"
+              Expect.stringContains note @"MSBuildSDKsPath=C:\dotnet\sdk\8.0.112\Sdks" "names the variable set"
           }
 
           test "a directory resolves to its solution" {

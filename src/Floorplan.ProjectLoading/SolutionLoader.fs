@@ -135,7 +135,19 @@ let rec private describeLoadError (error: GetProjectOptionsErrors) =
 let private matchesName (names: string list) (p: LoadedProject) =
     names |> List.exists (fun n -> System.String.Equals(n, p.Name, StringComparison.OrdinalIgnoreCase))
 
-let load (options: LoadOptions) (input: string option) : Result<LoadedSolution, LoadError> =
+/// Runs `f` and then gives the MSBuild variables (Build.msbuildVariables) back the values they had. Left set, they
+/// would reach the next solution's `dotnet build` and make it build with this solution's SDK: in a folder of
+/// solutions that pin different SDKs in global.json, the next one's restore then fails.
+let private keepingEnvironment (f: unit -> 'T) : 'T =
+    let saved = Build.msbuildVariables |> List.map (fun v -> v, Environment.GetEnvironmentVariable v)
+
+    try
+        f ()
+    finally
+        for name, value in saved do
+            Environment.SetEnvironmentVariable(name, value)
+
+let private loadSolution (options: LoadOptions) (input: string option) : Result<LoadedSolution, LoadError> =
     match Discovery.resolve input with
     | Error e -> Error e
     | Ok path ->
@@ -283,6 +295,11 @@ let load (options: LoadOptions) (input: string option) : Result<LoadedSolution, 
                         |> List.map (fun p -> p.Name)
                       Failures = failures
                       BuildOutput = if buildFailed && not notBuilt.IsEmpty then Some(prepared.Output.Trim()) else None }
+
+/// Builds (or restores) the solution or project, evaluates its projects with MSBuild and returns them, leaving the
+/// process environment as it was.
+let load (options: LoadOptions) (input: string option) : Result<LoadedSolution, LoadError> =
+    keepingEnvironment (fun () -> loadSolution options input)
 
 let describe (error: LoadError) =
     match error with
