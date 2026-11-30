@@ -1726,9 +1726,13 @@ let messageEntries (ctx: AppContext) : EntryPoint list =
             let point = firstPoint set handler
             let registrationPoint = Instruction.pointAt r.Caller.Body.Value.Value.Instructions r.Index
 
-            // The consumer: the receiver of the registration. A constructor that takes the handler has none.
+            // The consumer: the receiver of the registration, or the call itself when it returns the consumer it
+            // gives the handler to ("returns-consumer": Solace's CreateSession, whose session then subscribes). A
+            // constructor that takes the handler has none.
             let made =
-                if isNewObj r then None else r.Flow.OperandsAt r.Offset |> List.tryHead |> Option.bind (madeIn r.Flow 0)
+                if isNewObj r then None
+                elif (specOf r.Rule "returns-consumer").IsSome then Some r.Offset
+                else r.Flow.OperandsAt r.Offset |> List.tryHead |> Option.bind (madeIn r.Flow 0)
 
             // Where the queue is named: by the registering or receiving call itself (Redis's Subscribe(channel,
             // handler), RabbitMQ's BasicGet), by the call that made the consumer, or by one that ties it to a queue

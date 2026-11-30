@@ -1445,8 +1445,8 @@ type Machine(set: AssemblySet, matcher: Matcher, recognizers: ICodegenRecognizer
                     [ Ref id, update s id (fun o -> { o with Fields = o.Fields.Add("<path>", Unknown) }) ]
         elif m.Type.FullName = "Microsoft.AspNetCore.Routing.Patterns.RoutePatternFactory" && m.Name = "Parse" then
             one (arg 0)
-        elif (Values.isTransparent m) && not operands.IsEmpty then
-            one operands.Head
+        elif (Values.transparentOperand m) |> Option.exists (fun i -> i < operands.Length) then
+            one operands[(Values.transparentOperand m).Value]
         else
 
         match fold m operands with

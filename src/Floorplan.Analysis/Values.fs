@@ -71,7 +71,25 @@ let private isInteger (t: TypeRef) =
     | "System.SByte" -> true
     | _ -> false
 
-let isTransparent (m: MethodRef) =
+/// A factory's `Create<T>(string)` that makes a `T` (or an `I<T>`) from its name: Solace's
+/// `ContextFactory.Instance.CreateTopic("orders")` is the topic "orders".
+let private namedBy (m: MethodRef) =
+    m.HasThis
+    && m.Name.Length > 6
+    && m.Name.StartsWith "Create"
+    && m.ParameterTypes = [ "System.String" ]
+    && (let made = m.Name.Substring 6
+        let simple = m.ReturnType.Substring(m.ReturnType.LastIndexOf '.' + 1)
+        simple = made || simple = "I" + made)
+
+/// The operand a call returns the text of unchanged, as far as a reader is concerned: 0 is the first (`this` for
+/// an instance call, the argument otherwise).
+let rec transparentOperand (m: MethodRef) : int option =
+    if namedBy m then Some 1
+    elif isTransparent m then Some 0
+    else None
+
+and isTransparent (m: MethodRef) =
     // Calls that return their (first) argument's text unchanged, as far as a reader is concerned.
     match m.Type.FullName, m.Name with
     | "System.Uri", ".ctor" -> m.ParameterTypes = [ "System.String" ]
@@ -339,9 +357,8 @@ type Evaluator(flow: Flow, recognizers: ICodegenRecognizer list, constant: Metho
                     parts |> List.reduce (fun a b -> Parts [ a; Text "/"; b ])
                 | Call m
                 | CallVirt m
-                | NewObj m when isTransparent m && not operands.IsEmpty ->
-                    // The text is the first operand: `this` for instance calls, the argument otherwise.
-                    value (depth + 1) operands.Head
+                | NewObj m when (transparentOperand m).IsSome && operands.Length > (transparentOperand m).Value ->
+                    value (depth + 1) operands[(transparentOperand m).Value]
                 | Call m when m.Type.FullName = interpolationHandler && m.Name = "ToStringAndClear" ->
                     interpolated depth offset operands
                 | Call m when (constant m).IsSome -> Text (constant m).Value

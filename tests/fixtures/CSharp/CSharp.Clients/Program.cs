@@ -131,6 +131,31 @@ namespace CSharp.Clients.Notifications
             await smtp.SendAsync(message);
         }
 
+        // Over a stream the application opened: the host is the second argument.
+        public static async Task Tunnelled(Stream tunnel, MimeKit.MimeMessage message)
+        {
+            using var smtp = new MailKit.Net.Smtp.SmtpClient();
+            await smtp.ConnectAsync(tunnel, "relay.example.org", 25);
+            await smtp.SendAsync(message);
+        }
+
+        // Reading mail: IMAP connected by URI, POP3 by host.
+        public static async Task<int> Unread()
+        {
+            using var imap = new MailKit.Net.Imap.ImapClient();
+            await imap.ConnectAsync(new Uri("imaps://imap.example.org"));
+            await imap.Inbox.OpenAsync(MailKit.FolderAccess.ReadOnly);
+            var unread = await imap.Inbox.SearchAsync(MailKit.Search.SearchQuery.NotSeen);
+            return unread.Count;
+        }
+
+        public static async Task<MimeKit.MimeMessage> Latest()
+        {
+            using var pop = new MailKit.Net.Pop3.Pop3Client();
+            await pop.ConnectAsync("pop.example.org", 995, MailKit.Security.SecureSocketOptions.SslOnConnect);
+            return await pop.GetMessageAsync(0);
+        }
+
         public static Task<SendGrid.Response> Grid(SendGrid.Helpers.Mail.SendGridMessage message) =>
             new SendGrid.SendGridClient("key").SendEmailAsync(message);
     }
