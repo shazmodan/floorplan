@@ -1271,6 +1271,28 @@
     var nodeEls = {}, boxEls = {}, edgeEls = [];
     var innerEdge = {};
     g.edges.forEach(function (e) { innerEdge[e.from + ">" + e.to] = e; });
+    // Where lines meet each node: x positions along its top (arrowheads) and its bottom (line starts).
+    var touches = {};
+    function touch(n, side, x) { if (!n) return; var t = touches[n.id] = touches[n.id] || { top: [], bottom: [] }; t[side].push(x); }
+    g.edges.forEach(function (e) {
+      if (!e.points.length) return;
+      touch(nodeOf[e.from], "bottom", e.points[0].x);
+      touch(nodeOf[e.to], "top", e.points[e.points.length - 1].x);
+    });
+    // A node's entry/exit counter goes in the first corner no line meets, so it never covers an arrowhead.
+    function badgeSpot(n, text) {
+      var w = text.length * 6.2, t = touches[n.id] || { top: [], bottom: [] };
+      var right = n.x + n.width - 4, left = n.x + 4;
+      var spots = [
+        { x: right, anchor: "end", y: n.y - 3, from: right - w, to: right, near: t.top, clear: 6 },
+        { x: left, anchor: "start", y: n.y - 3, from: left, to: left + w, near: t.top, clear: 6 },
+        { x: right, anchor: "end", y: n.y + n.height + 11, from: right - w, to: right, near: t.bottom, clear: 3 },
+        { x: left, anchor: "start", y: n.y + n.height + 11, from: left, to: left + w, near: t.bottom, clear: 3 }
+      ];
+      var free = spots.filter(function (s) { return s.near.every(function (x) { return x < s.from - s.clear || x > s.to + s.clear; }); })[0];
+      // Every corner is met: beside the node, on the right.
+      return free || { x: n.x + n.width + 4, anchor: "start", y: n.y + n.height / 2 + 3 };
+    }
     var crossByPair = {};
     D.dependencies.forEach(function (d) {
       var a = units[d.fromUnit], b = units[d.toUnit];
@@ -1326,6 +1348,7 @@
         var entries = ids.reduce(function (a, i) { return a + (entryByUnit[i] || []).length; }, 0);
         var exits = ids.reduce(function (a, i) { return a + (exitByUnit[i] || []).filter(visibleExit).length; }, 0);
         var badge = (entries ? "→" + entries : "") + (entries && exits ? " " : "") + (exits ? exits + "→" : "");
+        var spot = badge ? badgeSpot(n, badge) : null;
         var select = function () { selectUnit(ids[0]); };
         var node = svg("g", { class: "g-node" + (n.members.length ? " group" : ""), tabindex: "0", role: "button",
           "aria-label": kindLabel(u.kind) + " " + ids.map(unitName).join(", "),
@@ -1340,7 +1363,7 @@
           } },
           svg("rect", { x: n.x, y: n.y, width: n.width, height: n.height, rx: 6 }),
           svg("text", { x: n.x + n.width / 2, y: n.y + n.height / 2 + 4, "text-anchor": "middle", text: nodeText(label, n.width) }),
-          badge ? svg("text", { class: "badge", x: n.x + n.width - 4, y: n.y - 3, "text-anchor": "end", text: badge }) : null,
+          spot ? svg("text", { class: "badge", x: spot.x, y: spot.y, "text-anchor": spot.anchor, text: badge }) : null,
           svg("title", { text: ids.map(unitName).join("\n") + (entries ? "\n" + plural(entries, "entry point") : "") + (exits ? "\n" + plural(exits, "exit point") : "") }));
         ids.forEach(function (i) { nodeEls[i] = node; });
         nodesLayer.appendChild(node);
