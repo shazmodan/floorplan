@@ -178,8 +178,7 @@ database | CSharp.Effects:CSharp.Effects | CSharp.Effects.Wrapped::DeleteSession
 nondeterminism | CSharp.Effects:CSharp.Effects | CSharp.Effects.Wrapped::DeleteSessionsAsync | System.Guid::NewGuid | via Dapper | - | CSharp/CSharp.Effects/Wrapped.cs:43
 database | CSharp.Effects:CSharp.Effects | CSharp.Effects.Wrapped::QueryPage | System.Data.IDbCommand::ExecuteReader | via Dapper | literal:SELECT name FROM users ORDER BY name OFFSET @Offset ROWS FETCH NEXT @Next ROWS ONLY | CSharp/CSharp.Effects/Wrapped.cs:49
 nondeterminism | CSharp.Effects:CSharp.Effects | CSharp.Effects.Wrapped::QueryPage | System.Guid::NewGuid | via Dapper | - | CSharp/CSharp.Effects/Wrapped.cs:49
-http-out | CSharp.Effects:CSharp.Effects | CSharp.Effects.Wrapped::FetchUsers | System.Net.Http.HttpClient::SendAsync | via Flurl.Http | dynamic:- | CSharp/CSharp.Effects/Wrapped.cs:58
-nondeterminism | CSharp.Effects:CSharp.Effects | CSharp.Effects.Wrapped::FetchUsers | System.DateTime::get_UtcNow | via Flurl.Http | - | CSharp/CSharp.Effects/Wrapped.cs:58
+http-out | CSharp.Effects:CSharp.Effects | CSharp.Effects.Wrapped::FetchUsers | Flurl.Http.GeneratedExtensions::GetStringAsync | via - | literal:https://api.example.org/users | CSharp/CSharp.Effects/Wrapped.cs:58
 environment | CSharp.Effects:CSharp.Effects.Billing | CSharp.Effects.Billing.Invoices::Send | System.Console::get_Out | via Serilog | - | CSharp/CSharp.Effects/Logging.cs:32
 filesystem-read | CSharp.Effects:CSharp.Effects.Billing | CSharp.Effects.Billing.Invoices::Send | System.IO.Directory::Exists | via Serilog | dynamic:- | CSharp/CSharp.Effects/Logging.cs:32
 filesystem-write | CSharp.Effects:CSharp.Effects.Billing | CSharp.Effects.Billing.Invoices::Send | System.IO.File::AppendAllText | via Serilog | dynamic:- | CSharp/CSharp.Effects/Logging.cs:32

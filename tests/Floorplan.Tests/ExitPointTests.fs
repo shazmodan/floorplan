@@ -102,9 +102,11 @@ let tests =
               Expect.equal dapper.ViaAssembly (Some "Dapper") "via Dapper"
               Expect.isGreaterThan dapper.Evidence.Steps.Length 2 "evidence path"
 
+              // Flurl's URL cannot be followed through its code; the catalog rule http-out.flurl states it at the call.
               let flurl = one m "Effects.Wrapped::fetchUsers" EffectCategory.HttpOut
-              Expect.equal flurl.ViaAssembly (Some "Flurl.Http") "via Flurl.Http"
-              Expect.stringContains flurl.Primitive "System.Net.Http.HttpClient" "ends at HttpClient"
+              Expect.equal flurl.RuleId "http-out.flurl" "Flurl by its rule"
+              Expect.stringContains flurl.Primitive "Flurl.Http.GeneratedExtensions::GetStringAsync" "the Flurl call"
+              Expect.equal (flurl.Payload |> Option.bind (fun p -> p.Value)) (Some "https://api.example.org/users") "Flurl's URL"
           }
 
           test "higher-order code: lambdas, interfaces, async and task are attributed to the module that wrote them" {

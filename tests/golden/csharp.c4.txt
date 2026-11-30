@@ -286,9 +286,9 @@ code | code:CSharp.Worker|CSharp.Worker:CSharp.Worker.Reporting|CSharp.Worker.Re
 code | code:CSharp.Worker|CSharp.Worker:|Program | Program | type | in component:CSharp.Worker|CSharp.Worker: | reaches out | 1 sources
 external-system | external:database | Database | - | in - | - | 55 sources
 external-system | external:filesystem | File system | - | in - | - | 116 sources
-external-system | external:http | HTTP services | - | in - | - | 9 sources
+external-system | external:http | HTTP services | - | in - | - | 8 sources
 external-system | external:http:agent:4317 | agent:4317 | - | in - | - | 1 sources
-external-system | external:http:api.example.org | api.example.org | - | in - | - | 9 sources
+external-system | external:http:api.example.org | api.example.org | - | in - | - | 10 sources
 external-system | external:http:api.github.com | api.github.com | - | in - | - | 2 sources
 external-system | external:http:billing | billing | - | in - | - | 1 sources
 external-system | external:http:collector:4317 | collector:4317 | - | in - | - | 1 sources
@@ -472,7 +472,7 @@ code:CSharp.Effects|CSharp.Effects:CSharp.Effects|CSharp.Effects.ThroughWrappers
 code:CSharp.Effects|CSharp.Effects:CSharp.Effects|CSharp.Effects.ThroughWrappers -> external:filesystem | writes files | CSharp.Wrappers | 1 sources
 code:CSharp.Effects|CSharp.Effects:CSharp.Effects|CSharp.Effects.ThroughWrappers -> external:http:api.example.org | sends HTTP requests | CSharp.Wrappers | 3 sources
 code:CSharp.Effects|CSharp.Effects:CSharp.Effects|CSharp.Effects.Wrapped -> external:database | reads and writes data | Dapper | 7 sources
-code:CSharp.Effects|CSharp.Effects:CSharp.Effects|CSharp.Effects.Wrapped -> external:http | sends HTTP requests | Flurl.Http | 1 sources
+code:CSharp.Effects|CSharp.Effects:CSharp.Effects|CSharp.Effects.Wrapped -> external:http:api.example.org | sends HTTP requests | Flurl.Http | 1 sources
 code:CSharp.Endpoints|CSharp.Endpoints:CSharp.Endpoints.Auditing|CSharp.Endpoints.Auditing.Audit -> external:filesystem | reads files | Serilog, Serilog.Sinks.File | 2 sources
 code:CSharp.Endpoints|CSharp.Endpoints:CSharp.Endpoints.Auditing|CSharp.Endpoints.Auditing.Audit -> external:filesystem | writes files | Serilog, Serilog.Sinks.File | 2 sources
 code:CSharp.Endpoints|CSharp.Endpoints:CSharp.Endpoints.Chat|CSharp.Endpoints.Chat.ChatHub -> external:filesystem | writes files | - | 1 sources
@@ -687,9 +687,9 @@ view context | context of system | 45 elements | 2370 x 2737
   system -> external:database | reads and writes data | CSharp.Wrappers, Dapper | 55 sources
   system -> external:filesystem | reads files | AWSSDK.DynamoDBv2, AWSSDK.S3, AWSSDK.SQS and 10 more | 37 sources
   system -> external:filesystem | writes files | AWSSDK.DynamoDBv2, AWSSDK.S3, AWSSDK.SQS and 7 more | 78 sources
-  system -> external:http | sends HTTP requests | AWSSDK.SQS, Flurl.Http, HTTP and 1 more | 9 sources
+  system -> external:http | sends HTTP requests | AWSSDK.SQS, HTTP, log4net | 8 sources
   system -> external:http:agent:4317 | sends HTTP requests | OpenTelemetry | 1 sources
-  system -> external:http:api.example.org | sends HTTP requests | CSharp.Wrappers, HTTP | 9 sources
+  system -> external:http:api.example.org | sends HTTP requests | CSharp.Wrappers, Flurl.Http, HTTP | 10 sources
   system -> external:http:api.github.com | sends HTTP requests | HTTP | 2 sources
   system -> external:http:billing | sends HTTP requests | HTTP | 1 sources
   system -> external:http:collector:4317 | sends HTTP requests | OpenTelemetry | 1 sources
@@ -765,8 +765,8 @@ view containers | containers of system | 65 elements | 3168 x 3990
   container:CSharp.Effects -> external:database | reads and writes data | CSharp.Wrappers, Dapper | 55 sources
   container:CSharp.Effects -> external:filesystem | reads files | NLog, NLog.Extensions.Logging, Serilog and 4 more | 19 sources
   container:CSharp.Effects -> external:filesystem | writes files | CSharp.Wrappers, NLog.Extensions.Logging, Serilog and 3 more | 16 sources
-  container:CSharp.Effects -> external:http | sends HTTP requests | Flurl.Http, HTTP, log4net | 5 sources
-  container:CSharp.Effects -> external:http:api.example.org | sends HTTP requests | CSharp.Wrappers, HTTP | 9 sources
+  container:CSharp.Effects -> external:http | sends HTTP requests | HTTP, log4net | 4 sources
+  container:CSharp.Effects -> external:http:api.example.org | sends HTTP requests | CSharp.Wrappers, Flurl.Http, HTTP | 10 sources
   container:CSharp.Effects -> external:library:Microsoft.EntityFrameworkCore | reads and writes data | - | 9 sources
   container:CSharp.Effects -> external:native | calls native code | - | 1 sources
   container:CSharp.Effects -> external:network | sends and receives over the network | log4net | 1 sources
@@ -917,8 +917,8 @@ view components:CSharp.Effects | components of container:CSharp.Effects | 20 ele
   component:CSharp.Effects|CSharp.Effects:CSharp.Effects -> external:database | reads and writes data | CSharp.Wrappers, Dapper | 32 sources
   component:CSharp.Effects|CSharp.Effects:CSharp.Effects -> external:filesystem | reads files | - | 4 sources
   component:CSharp.Effects|CSharp.Effects:CSharp.Effects -> external:filesystem | writes files | CSharp.Wrappers | 5 sources
-  component:CSharp.Effects|CSharp.Effects:CSharp.Effects -> external:http | sends HTTP requests | Flurl.Http, HTTP | 2 sources
-  component:CSharp.Effects|CSharp.Effects:CSharp.Effects -> external:http:api.example.org | sends HTTP requests | CSharp.Wrappers, HTTP | 9 sources
+  component:CSharp.Effects|CSharp.Effects:CSharp.Effects -> external:http | sends HTTP requests | HTTP | 1 sources
+  component:CSharp.Effects|CSharp.Effects:CSharp.Effects -> external:http:api.example.org | sends HTTP requests | CSharp.Wrappers, Flurl.Http, HTTP | 10 sources
   component:CSharp.Effects|CSharp.Effects:CSharp.Effects -> external:native | calls native code | - | 1 sources
   component:CSharp.Effects|CSharp.Effects:CSharp.Effects -> external:processes | starts or inspects processes | - | 1 sources
   component:CSharp.Effects|CSharp.Effects:CSharp.Effects.Billing -> external:filesystem | reads files | Serilog | 1 sources
@@ -1214,7 +1214,7 @@ view code:CSharp.Delegated|CSharp.Delegated: | code of component:CSharp.Delegate
 view code:CSharp.Delegated|CSharp.Delegated:CSharp.Delegated | code of component:CSharp.Delegated|CSharp.Delegated:CSharp.Delegated | 3 elements | 577 x 461
   component:CSharp.Delegated|CSharp.Delegated: -> code:CSharp.Delegated|CSharp.Delegated:CSharp.Delegated|CSharp.Delegated.Orders | uses | - | 1 sources
   person:user -> code:CSharp.Delegated|CSharp.Delegated:CSharp.Delegated|CSharp.Delegated.Orders | sends HTTP requests to | HTTP | 6 sources
-view code:CSharp.Effects|CSharp.Effects:CSharp.Effects | code of component:CSharp.Effects|CSharp.Effects:CSharp.Effects | 17 elements | 2047 x 1032
+view code:CSharp.Effects|CSharp.Effects:CSharp.Effects | code of component:CSharp.Effects|CSharp.Effects:CSharp.Effects | 17 elements | 2032 x 1032
   code:CSharp.Effects|CSharp.Effects:CSharp.Effects|CSharp.Effects.AuditStore -> external:filesystem | writes files | - | 1 sources
   code:CSharp.Effects|CSharp.Effects:CSharp.Effects|CSharp.Effects.Cached -> external:database | reads and writes data | - | 2 sources
   code:CSharp.Effects|CSharp.Effects:CSharp.Effects|CSharp.Effects.Cached -> external:http | sends HTTP requests | HTTP | 1 sources
@@ -1238,7 +1238,7 @@ view code:CSharp.Effects|CSharp.Effects:CSharp.Effects | code of component:CShar
   code:CSharp.Effects|CSharp.Effects:CSharp.Effects|CSharp.Effects.ThroughWrappers -> external:filesystem | writes files | CSharp.Wrappers | 1 sources
   code:CSharp.Effects|CSharp.Effects:CSharp.Effects|CSharp.Effects.ThroughWrappers -> external:http:api.example.org | sends HTTP requests | CSharp.Wrappers | 3 sources
   code:CSharp.Effects|CSharp.Effects:CSharp.Effects|CSharp.Effects.Wrapped -> external:database | reads and writes data | Dapper | 7 sources
-  code:CSharp.Effects|CSharp.Effects:CSharp.Effects|CSharp.Effects.Wrapped -> external:http | sends HTTP requests | Flurl.Http | 1 sources
+  code:CSharp.Effects|CSharp.Effects:CSharp.Effects|CSharp.Effects.Wrapped -> external:http:api.example.org | sends HTTP requests | Flurl.Http | 1 sources
 view code:CSharp.Effects|CSharp.Effects:CSharp.Effects.Billing | code of component:CSharp.Effects|CSharp.Effects:CSharp.Effects.Billing | 3 elements | 528 x 572
   code:CSharp.Effects|CSharp.Effects:CSharp.Effects.Billing|CSharp.Effects.Billing.Invoices -> external:filesystem | reads files | Serilog | 1 sources
   code:CSharp.Effects|CSharp.Effects:CSharp.Effects.Billing|CSharp.Effects.Billing.Invoices -> external:filesystem | writes files | Serilog | 1 sources
