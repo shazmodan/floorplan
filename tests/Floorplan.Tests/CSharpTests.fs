@@ -245,7 +245,10 @@ let tests =
 
               Expect.equal
                   consumers
-                  [ Some "CSharp.Messaging.Sales.PlaceOrder", EffectCategory.Network, Completeness.Complete, "CSharp.Messaging.Sales.PlaceOrderHandler::Handle"
+                  [ Some "CSharp.Messaging.Sales.OrderPlaced", EffectCategory.Network, Completeness.Complete, "CSharp.Messaging.Sales.BillingHandler::Handle"
+                    Some "CSharp.Messaging.Sales.OrderPlaced", EffectCategory.Network, Completeness.Complete, "CSharp.Messaging.Sales.ShippingPolicy::Handle"
+                    Some "CSharp.Messaging.Sales.PlaceOrder", EffectCategory.Network, Completeness.Complete, "CSharp.Messaging.Sales.PlaceOrderHandler::Handle"
+                    Some "CSharp.Messaging.Sales.ShipmentDue", EffectCategory.Network, Completeness.Complete, "CSharp.Messaging.Sales.ShippingPolicy::Timeout"
                     Some "CSharp.Messaging.Shipping.OrderShipped", EffectCategory.Network, Completeness.Complete, "CSharp.Messaging.Shipping.ShippedConsumer::Consume"
                     Some "audit", EffectCategory.Network, Completeness.Complete, "CSharp.Messaging.Refunds.Poller::Drain"
                     Some "orders", EffectCategory.Network, Completeness.Complete, "CSharp.Messaging.Orders.Listener/<>c::<Start>b__0_0"
@@ -255,7 +258,7 @@ let tests =
                     Some "refunds", EffectCategory.Network, Completeness.Complete, "CSharp.Messaging.Refunds.Poller::RunAsync"
                     Some "refunds-requested", EffectCategory.Network, Completeness.Complete, "CSharp.Messaging.Refunds.Poller::Consume"
                     Some "returns", EffectCategory.Network, Completeness.Complete, "CSharp.Messaging.Orders.Listener::OnReturn" ]
-                  "RabbitMQ's Received with BasicConsume (two overloads), Service Bus's ProcessMessageAsync with CreateProcessor, MassTransit's AddConsumer at its message type, an NServiceBus handler found by scanning, a loop over Kafka's Consume at the topic it subscribed to, Solace's session handler at the topic the session subscribes to and a flow's at its queue; not the error handler, nor a consumer never registered"
+                  "RabbitMQ's Received with BasicConsume (two overloads), Service Bus's ProcessMessageAsync with CreateProcessor, MassTransit's AddConsumer at its message type, NServiceBus handlers found by scanning (a saga's too, and its timeout handler), a loop over Kafka's Consume at the topic it subscribed to, Solace's session handler at the topic the session subscribes to and a flow's at its queue; not the error handler, nor a consumer never registered"
 
               let traced (handler: string) =
                   let e = entries m "CSharp.Messaging" |> List.find (fun e -> e.HandlerMember = handler)
@@ -720,6 +723,23 @@ let tests =
                     "OnRefund", EffectCategory.FilesystemWrite, "filesystem-write.file", Some "refunds.log"
                     "Refund", EffectCategory.Network, "network.solace-send", Some "refunds" ]
                   "Solace, to the topic or queue"
+
+              // NServiceBus: addressed by the message's type, as its handlers are: the object given, or the type argument.
+              let nservicebus =
+                  m.ExitPoints
+                  |> List.filter (fun x -> x.Unit = "CSharp.Messaging:CSharp.Messaging.Sales" && x.RuleId.StartsWith "network.nservicebus")
+                  |> List.map (fun x -> x.Primitive.Substring(x.Primitive.LastIndexOf "::" + 2), x.Payload |> Option.bind (fun p -> p.Value))
+                  |> List.sort
+
+              Expect.equal
+                  nservicebus
+                  [ "Publish", Some "CSharp.Messaging.Sales.IOrderBilled"
+                    "Publish", Some "CSharp.Messaging.Sales.OrderPlaced"
+                    "Reply", Some "CSharp.Messaging.Sales.OrderAccepted"
+                    "RequestTimeout", Some "CSharp.Messaging.Sales.ShipmentDue"
+                    "Send", Some "CSharp.Messaging.Sales.PlaceOrder"
+                    "SendLocal", Some "CSharp.Messaging.Sales.ShipOrder" ]
+                  "NServiceBus: send, publish (by its interface too), reply, a saga's timeout and a local send"
           }
 
           test "hosted services, timers and scheduled jobs: what a host, a timer or a scheduler starts is background work, an entry point of its own" {

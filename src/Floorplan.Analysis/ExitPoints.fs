@@ -480,6 +480,34 @@ let analyze (ctx: ProjectContext) (assembly: AssemblyDef) : Found list * Diagnos
                     | _ -> Values.Hole
 
                 Values.Evaluator.ToPayload(path, "url")
+            | _ when spec.Role = "message-type" ->
+                // The type of the message a call sends, as its handlers' entry points are addressed: the object it
+                // is given (a parameter of type object), as `new` made it (NServiceBus's Send(message)); or else
+                // the call's type argument (Publish<T>(), Send<T>(Action<T>), RequestTimeout<T>(..., state)).
+                let operands = f.OperandsAt offset
+
+                let given =
+                    declared.ParameterTypes
+                    |> List.indexed
+                    |> List.filter (fun (_, t) -> t = "System.Object")
+                    |> List.tryPick (fun (i, _) ->
+                        List.tryItem (Values.operandIndex declared isNewObj i) operands
+                        |> Option.bind (fun v ->
+                            match stored f v with
+                            | [ DataFlow.Pushed o ] ->
+                                match f.InstructionAt o with
+                                | Some { Op = NewObj c } -> Some c.Type.FullName
+                                | _ -> None
+                            | _ -> None))
+
+                let typed () =
+                    if declared.ParameterTypes |> List.contains "System.Object" then
+                        None
+                    else
+                        declared.TypeArguments |> List.tryHead |> Option.map (fun t -> t.FullName) |> Option.filter (fun n -> n.Contains '.')
+
+                let value = given |> Option.orElseWith typed |> Option.map Values.Text |> Option.defaultValue Values.Hole
+                Values.Evaluator.ToPayload(value, spec.Role)
             | Some property when spec.Role = "configured-url" ->
                 Values.Evaluator.ToPayload(configuredValue f offset property, "url")
             | _ when spec.Role = "app-method" ->
