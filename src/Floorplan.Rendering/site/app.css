@@ -144,6 +144,21 @@ nav a:hover { color: var(--text); }
 
 nav .count { font-size: 12px; margin-left: 4px; color: var(--muted); }
 
+/* Narrow windows: the views behind one button, opened as rows under the bar. */
+.nav-toggle { display: none; }
+@media (max-width: 760px) {
+  .top { gap: 8px; }
+  .top button.nav-toggle { display: inline-block; border-color: var(--border); }
+  #theme { margin-left: auto; }
+  .top:not(.nav-open) nav, .top:not(.nav-open) .landscape-bar { display: none; }
+  .top.nav-open nav, .top.nav-open .landscape-bar { order: 1; flex-basis: 100%; }
+  .top.nav-open nav { flex-direction: column; gap: 2px; padding-bottom: 4px; }
+  .top.nav-open .landscape-bar { border-right: none; padding-right: 0; }
+}
+
+/* Long unbroken names (a solution's path) break rather than widen the page. */
+.sub .mono { overflow-wrap: anywhere; }
+
 button, select, input {
   font: inherit;
   color: inherit;
@@ -351,12 +366,13 @@ ul.plain li { padding: 3px 0; }
 .ctx-more { font-size: 12px; opacity: 0.85; white-space: nowrap; flex: none; }
 .ctx-way { font-size: 12px; opacity: 0.9; }
 .ctx-arrow { color: var(--muted); font-size: 20px; text-align: center; }
+.ctx-arrow.on::before { content: "\2192"; }
 .ctx-none { margin: 0; font-size: 13px; }
 @media (max-width: 900px) {
   .ctx-diagram { grid-template-columns: minmax(0, 1fr); justify-items: stretch; }
   .ctx-col { align-items: stretch; }
   .ctx-group { width: auto; }
-  .ctx-arrow { transform: rotate(90deg); }
+  .ctx-arrow.on::before { content: "\2193"; }
 }
 .c4-boundary rect { fill: none; stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 8 4; }
 .c4-boundary text { fill: var(--muted); font-size: 13px; font-weight: 600; }
