@@ -206,6 +206,19 @@
     document.title = (current ? current.name + " · " : "") + LANDSCAPE_LINK.landscape + " · Floorplan";
   }
 
+  // In a narrow window the views collapse behind one button that names the current view (app.css, max-width 760px);
+  // choosing a view closes them again.
+  var topBar = document.querySelector(".top");
+  var navToggle = el("button", { type: "button", class: "nav-toggle ghost", "aria-expanded": "false", "aria-controls": "nav" });
+  function setNavOpen(open) {
+    topBar.classList.toggle("nav-open", open);
+    navToggle.setAttribute("aria-expanded", String(open));
+  }
+  navToggle.addEventListener("click", function () { setNavOpen(!topBar.classList.contains("nav-open")); });
+  topBar.addEventListener("keydown", function (e) { if (e.key === "Escape" && topBar.classList.contains("nav-open")) { setNavOpen(false); navToggle.focus(); } });
+  document.getElementById("nav").addEventListener("click", function (e) { if (e.target.closest("a")) setNavOpen(false); });
+  document.getElementById("nav").parentNode.insertBefore(navToggle, document.getElementById("nav"));
+
   function renderNav(active) {
     var nav = document.getElementById("nav");
     nav.textContent = "";
@@ -214,6 +227,11 @@
       nav.appendChild(el("a", { href: "#/" + v.id, "aria-current": v.id === active ? "page" : null },
         v.label, n !== null ? el("span", { class: "count" }, String(n)) : null));
     });
+    var here = VIEWS.filter(function (v) { return v.id === active; })[0];
+    navToggle.textContent = "";
+    append(navToggle, [el("span", { "aria-hidden": "true" }, "☰ "), here ? here.label : "Views"]);
+    navToggle.setAttribute("aria-label", "Views" + (here ? ", now " + here.label : ""));
+    setNavOpen(false);
   }
 
   function parseRoute() {
@@ -1039,10 +1057,10 @@
       el("h2", null, "System context ", el("a", { class: "ctx-open", href: c4Link(v.id) }, "Open the architecture ›")),
       el("div", { class: "ctx-diagram" },
         column(callers, "in", "Nothing calls it from outside."),
-        el("span", { class: "ctx-arrow", "aria-hidden": "true" }, callers.length ? "→" : ""),
+        el("span", { class: "ctx-arrow" + (callers.length ? " on" : ""), "aria-hidden": "true" }),
         el("a", { class: "ctx-system", href: c4Link(v.id, system.id) },
           el("span", { class: "ctx-names" }, system.name), el("span", { class: "ctx-way" }, system.description || "")),
-        el("span", { class: "ctx-arrow", "aria-hidden": "true" }, called.length ? "→" : ""),
+        el("span", { class: "ctx-arrow" + (called.length ? " on" : ""), "aria-hidden": "true" }),
         column(called, "out", "It calls nothing outside itself.")));
   }
 
