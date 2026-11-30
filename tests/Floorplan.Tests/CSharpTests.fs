@@ -1194,7 +1194,10 @@ let tests =
                   m.ExitPoints |> List.filter (fun x -> x.Member = memberName) |> List.choose (fun x -> x.ViaAssembly)
 
               Expect.contains (via "CSharp.Effects.Wrapped::QueryNames") "Dapper" "through Dapper"
-              Expect.contains (via "CSharp.Effects.Wrapped::FetchUsers") "Flurl.Http" "through Flurl"
+              // Flurl's URL cannot be followed through its code; the catalog rule http-out.flurl states it at the call.
+              let flurl = m.ExitPoints |> List.find (fun x -> x.Member = "CSharp.Effects.Wrapped::FetchUsers" && x.Category = EffectCategory.HttpOut)
+              Expect.equal flurl.RuleId "http-out.flurl" "Flurl by its rule"
+              Expect.equal (flurl.Payload |> Option.bind (fun p -> p.Value)) (Some "https://api.example.org/users") "Flurl's URL"
               Expect.exists m.Diagnostics (fun d -> d.Code = "blind-spot.reflection" && d.Message.Contains "Hidden::Plugin") "reflection"
           }
 

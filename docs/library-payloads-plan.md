@@ -388,3 +388,12 @@ Fixtures: wrapper cases `Sql.Purge` (followed) and `Sql.RunRemembered` (the call
 `CSharp.Effects`, the new `Cached` class (static and instance field dictionaries, `Set`/`Get`, `GetOrCreate`, a
 templated write that hides a key). Cache key `summaries-v25`. Not followed: `ConcurrentDictionary`, `TryGetValue`'s
 out value, `IDistributedCache`, `HybridCache`.
+
+**2026-11-30, Flurl by a catalog rule (the fallback above, agreed by the owner).** Following Flurl's URL
+was looked at again. Flurl 4's `Url` keeps the string it was given and `ToString` returns it while unparsed, but
+on the way to `HttpClient.SendAsync` the request's URL is built with LINQ and `Url.Combine` over a list, reached
+through `IFlurlRequest`, parsed by `FlurlHttp.GetClientForRequest`, open to `BeforeCall` handlers, and finally
+`RequestUri = Url.ToUri()`, rendered from its parsed parts. So the rule `http-out.flurl` (net8.0 catalog) makes
+`Flurl.Http.GeneratedExtensions`' HTTP methods sinks with argument 0 as the URL: a string, `Url` or `Uri` literal
+shows; an `IFlurlRequest` overload stays dynamic. `DownloadFileAsync` is left out because it also writes a file,
+which only following it finds. The call no longer goes into Flurl, so its `DateTime.UtcNow` is no longer reported.

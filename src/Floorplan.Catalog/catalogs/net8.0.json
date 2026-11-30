@@ -50,6 +50,16 @@
       "members": ["set_BaseAddress"], "kind": "metadata", "category": "http-out", "payload": [{ "argument": 0, "role": "base-address" }] },
     { "id": "http-out.websocket-client", "assembly": "System.Net.WebSockets.Client", "type": "System.Net.WebSockets.ClientWebSocket",
       "members": ["ConnectAsync"], "kind": "sink", "category": "http-out", "payload": [{ "argument": 0, "role": "url" }] },
+    // Flurl: its URL cannot be followed through its code (it is parsed, may be changed by BeforeCall handlers and is
+    // rendered back from its parts before HttpClient sends it), so the call states it. Argument 0 is the URL as a
+    // string, Url or Uri; on an IFlurlRequest overload it is the request, and the payload stays dynamic.
+    // DownloadFileAsync is left out: it also writes a file, which only following it into Flurl finds.
+    { "id": "http-out.flurl", "assembly": "Flurl.Http", "type": "Flurl.Http.GeneratedExtensions",
+      "members": ["SendAsync", "SendJsonAsync", "SendStringAsync", "SendUrlEncodedAsync", "GetAsync", "GetJsonAsync", "GetStringAsync",
+                  "GetStreamAsync", "GetBytesAsync", "PostAsync", "PostJsonAsync", "PostStringAsync", "PostUrlEncodedAsync", "PostMultipartAsync",
+                  "PutAsync", "PutJsonAsync", "PutStringAsync", "PatchAsync", "PatchJsonAsync", "PatchStringAsync", "DeleteAsync", "HeadAsync",
+                  "OptionsAsync"],
+      "kind": "sink", "category": "http-out", "payload": [{ "argument": 0, "role": "url" }] },
 
     // ---------------- network ----------------
     { "id": "network.socket", "assembly": "System.Net.Sockets", "type": "System.Net.Sockets.Socket",
