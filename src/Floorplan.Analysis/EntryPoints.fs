@@ -2503,7 +2503,9 @@ let scannedEntries (ctx: AppContext) : EntryPoint list =
         let category = defaultArg r.Rule.Category EffectCategory.Network
         let registrationPoint = Instruction.pointAt r.Caller.Body.Value.Value.Instructions r.Index
         let grains = hasRole "scanned-grains" r.Rule
-        let scanned = (r.Rule.Payload |> List.find (fun p -> p.Role = "scanned-handlers" || p.Role = "scanned-grains")).Property
+        // The callback types scanned for: one or more (NServiceBus's message handlers and saga timeouts).
+        let scanned =
+            r.Rule.Payload |> List.filter (fun p -> p.Role = "scanned-handlers" || p.Role = "scanned-grains") |> List.choose (fun p -> p.Property)
 
         // The interface methods a type implements of the callback's type: its own members, or for grains the
         // members of every interface the type implements that derives from it.
@@ -2539,7 +2541,7 @@ let scannedEntries (ctx: AppContext) : EntryPoint list =
         |> List.filter (fun t -> not (t.Attributes |> List.exists (fun a -> a.Type.FullName = "System.CodeDom.Compiler.GeneratedCodeAttribute")))
         |> List.collect (fun t ->
             ctx.Matcher.Callbacks t.Ref
-            |> List.filter (fun rule -> rule.Category = Some category && Some rule.Type = scanned)
+            |> List.filter (fun rule -> rule.Category = Some category && List.contains rule.Type scanned)
             |> List.collect (fun rule ->
                 match set.TryType { Assembly = rule.Assembly; FullName = rule.Type } with
                 | None -> []

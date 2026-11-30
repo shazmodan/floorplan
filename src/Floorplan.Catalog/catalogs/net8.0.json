@@ -769,19 +769,35 @@
       "members": ["CreateFlow"], "includeDerivedTypes": true, "kind": "registration", "category": "network",
       "payload": [{ "argument": 3, "role": "message-handler" }, { "argument": 1, "role": "message-queue" }] },
     // NServiceBus: an endpoint finds its handlers by scanning the application ("scanned-handlers": every type that
-    // implements IHandleMessages<T>, the callback type the payload's property names), and calls Handle for each message of the type. Send, Publish and SendLocal send.
+    // implements the callback type a payload's property names), and calls Handle for each message of the type, and a
+    // saga's Timeout for each timeout it requested. Each is an entry point at the message type. Send, SendLocal,
+    // Publish, Reply and a saga's RequestTimeout send: the payload is the type of the message ("message-type", the
+    // object given or the type argument), as its handler is addressed. ForwardCurrentMessageTo passes on the message
+    // being handled.
     { "id": "network.nservicebus-endpoint", "assembly": "NServiceBus.Core", "type": "NServiceBus.Endpoint",
-      "members": ["Start", "Create"], "kind": "registration", "category": "network", "payload": [{ "argument": -1, "property": "NServiceBus.IHandleMessages`1", "role": "scanned-handlers" }] },
+      "members": ["Start", "Create"], "kind": "registration", "category": "network",
+      "payload": [{ "argument": -1, "property": "NServiceBus.IHandleMessages`1", "role": "scanned-handlers" },
+                  { "argument": -1, "property": "NServiceBus.IHandleTimeouts`1", "role": "scanned-handlers" }] },
     { "id": "network.nservicebus-handler", "assembly": "NServiceBus.Core", "type": "NServiceBus.IHandleMessages`1",
       "members": ["Handle"], "includeDerivedTypes": true, "kind": "callback", "category": "network" },
+    { "id": "network.nservicebus-timeout", "assembly": "NServiceBus.Core", "type": "NServiceBus.IHandleTimeouts`1",
+      "members": ["Timeout"], "includeDerivedTypes": true, "kind": "callback", "category": "network" },
     { "id": "network.nservicebus-send", "assembly": "NServiceBus.Core", "type": "NServiceBus.MessageSessionExtensions",
-      "members": ["Send", "SendLocal", "Publish"], "kind": "sink", "category": "network" },
+      "members": ["Send", "SendLocal", "Publish"], "kind": "sink", "category": "network", "payload": [{ "argument": -1, "role": "message-type" }] },
     { "id": "network.nservicebus-context-send", "assembly": "NServiceBus.Core", "type": "NServiceBus.PipelineContextExtensions",
-      "members": ["Send", "SendLocal", "Publish"], "kind": "sink", "category": "network" },
+      "members": ["Send", "SendLocal", "Publish"], "kind": "sink", "category": "network", "payload": [{ "argument": -1, "role": "message-type" }] },
     { "id": "network.nservicebus-session", "assembly": "NServiceBus.Core", "type": "NServiceBus.IMessageSession",
-      "members": ["Send", "Publish"], "includeDerivedTypes": true, "kind": "sink", "category": "network" },
+      "members": ["Send", "Publish"], "includeDerivedTypes": true, "kind": "sink", "category": "network", "payload": [{ "argument": -1, "role": "message-type" }] },
     { "id": "network.nservicebus-context", "assembly": "NServiceBus.Core", "type": "NServiceBus.IPipelineContext",
-      "members": ["Send", "Publish"], "includeDerivedTypes": true, "kind": "sink", "category": "network" },
+      "members": ["Send", "Publish"], "includeDerivedTypes": true, "kind": "sink", "category": "network", "payload": [{ "argument": -1, "role": "message-type" }] },
+    { "id": "network.nservicebus-reply", "assembly": "NServiceBus.Core", "type": "NServiceBus.MessageProcessingContextExtensions",
+      "members": ["Reply"], "kind": "sink", "category": "network", "payload": [{ "argument": -1, "role": "message-type" }] },
+    { "id": "network.nservicebus-context-reply", "assembly": "NServiceBus.Core", "type": "NServiceBus.IMessageProcessingContext",
+      "members": ["Reply"], "includeDerivedTypes": true, "kind": "sink", "category": "network", "payload": [{ "argument": -1, "role": "message-type" }] },
+    { "id": "network.nservicebus-forward", "assembly": "NServiceBus.Core", "type": "NServiceBus.IMessageProcessingContext",
+      "members": ["ForwardCurrentMessageTo"], "includeDerivedTypes": true, "kind": "sink", "category": "network" },
+    { "id": "network.nservicebus-timeout-request", "assembly": "NServiceBus.Core", "type": "NServiceBus.Saga",
+      "members": ["RequestTimeout"], "includeDerivedTypes": true, "kind": "sink", "category": "network", "payload": [{ "argument": -1, "role": "message-type" }] },
     // MassTransit: AddConsumer<T>() registers a consumer ("consumer-type" is the index of the type argument), and the
     // bus calls its IConsumer<TMessage>.Consume for each message of that type.
     { "id": "network.masstransit-add-consumer", "assembly": "MassTransit", "type": "MassTransit.IRegistrationConfigurator",

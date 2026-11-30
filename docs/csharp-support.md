@@ -265,11 +265,15 @@ Also new, outside the recognizer:
   callback rule `network.masstransit-consumer` (`IConsumer<TMessage>.Consume`) make each registered consumer's
   `Consume` an entry point, at the message type its parameter is a `ConsumeContext<T>` of. NServiceBus has no
   registration per handler: an endpoint finds its handlers by scanning the application. `Endpoint.Start` and
-  `Endpoint.Create` (`network.nservicebus-endpoint`) have a `"scanned-handlers"` payload whose property names the
-  callback type it looks for (`IHandleMessages<T>`, `network.nservicebus-handler`), and every type of the
-  application that implements it has its `Handle` as an entry point at the message type of its first parameter.
-  `Send`, `SendLocal` and `Publish` on a session or a handler's context are network exit points
-  (`network.nservicebus-*`). Registrations of
+  `Endpoint.Create` (`network.nservicebus-endpoint`) have `"scanned-handlers"` payloads whose properties name the
+  callback types it looks for (`IHandleMessages<T>`, `network.nservicebus-handler`, and a saga's
+  `IHandleTimeouts<T>`, `network.nservicebus-timeout`), and every type of the application that implements one has
+  its `Handle` or `Timeout` as an entry point at the message type of its first parameter (a saga's
+  `IAmStartedByMessages<T>` is an `IHandleMessages<T>`). `Send`, `SendLocal`, `Publish` and `Reply` on a session or
+  a handler's context, and a saga's `RequestTimeout`, are network exit points (`network.nservicebus-*`) whose
+  payload (`"message-type"`) is the type of the message, as its handlers are addressed: the object given as `new`
+  made it, or else the call's type argument (`Publish<IOrderBilled>(e => ...)`), so a send is matched to the
+  handlers of another application by its address, as a queue's are. `ForwardCurrentMessageTo` is one without a payload. Registrations of
   category `network` or `background` do not start the symbolic routing of HTTP requests. Fixture:
   `CSharp.Messaging`.
 - **Azure Functions** (isolated worker): a method with `[Function("Name")]` (`http-in.functions-function`, role

@@ -411,3 +411,12 @@ argument. MailKit read mail without a trace (an IMAP folder's and a POP3 spool's
 overload, so a socket or stream overload's host (the second argument) shows. Not done: a Solace topic subscribed
 with a wildcard (`orders/>`) is not matched to the topics sent to; the session's subscriptions on a queue
 endpoint (`Subscribe(endpoint, topic, ...)`) are not read.
+
+**2026-11-30, NServiceBus by message type (asked for by the owner).** Its handlers were entry points at their
+message type, but its sends had no payload, so nothing tied a send to its handler. The send rules (and new ones for
+`Reply`, `ForwardCurrentMessageTo` and a saga's `RequestTimeout`) have the new role `"message-type"`
+(`ExitPoints.sinkPayload`): the type of the `new` that made the argument of type object, else the call's type
+argument. `Endpoint.Start` scans for saga timeout handlers too (several `"scanned-handlers"` payloads, read by
+`EntryPoints.scannedEntries`). Not read: the destination a send names (`Send("Sales", ...)`, `SendOptions`, the
+routing configuration), a message made elsewhere and passed in, saga data persistence. MassTransit's sends could use
+the same role.

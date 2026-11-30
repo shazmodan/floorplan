@@ -89,10 +89,57 @@ namespace CSharp.Messaging.Sales
 
     public record PlaceOrder(string Id) : ICommand;
 
-    // NServiceBus: the endpoint finds its handlers by scanning the application; Handle runs for each message.
+    public record OrderPlaced(string Id) : IEvent;
+
+    public record OrderAccepted(string Id) : IMessage;
+
+    public interface IOrderBilled : IEvent
+    {
+        string Id { get; set; }
+    }
+
+    public record ShipmentDue(string Id);
+
+    public record ShipOrder(string Id) : ICommand;
+
+    // NServiceBus: the endpoint finds its handlers by scanning the application; Handle runs for each message. What
+    // a handler sends, publishes or replies is addressed by the message's type, as its handler is.
     public class PlaceOrderHandler : IHandleMessages<PlaceOrder>
     {
-        public Task Handle(PlaceOrder message, IMessageHandlerContext context) => File.AppendAllTextAsync("sales.log", message.Id);
+        public async Task Handle(PlaceOrder message, IMessageHandlerContext context)
+        {
+            await File.AppendAllTextAsync("sales.log", message.Id);
+            await context.Publish(new OrderPlaced(message.Id));
+            await context.Reply(new OrderAccepted(message.Id));
+        }
+    }
+
+    // An event published by its interface, made by NServiceBus: the type argument.
+    public class BillingHandler : IHandleMessages<OrderPlaced>
+    {
+        public Task Handle(OrderPlaced message, IMessageHandlerContext context) =>
+            context.Publish<IOrderBilled>(billed => billed.Id = message.Id);
+    }
+
+    // A saga: started by a message, it requests a timeout, a message to itself, and its Timeout handles it.
+    public class ShippingPolicyData : ContainSagaData
+    {
+        public string? OrderId { get; set; }
+    }
+
+    public class ShippingPolicy : Saga<ShippingPolicyData>, IAmStartedByMessages<OrderPlaced>, IHandleTimeouts<ShipmentDue>
+    {
+        protected override void ConfigureHowToFindSaga(SagaPropertyMapper<ShippingPolicyData> mapper) =>
+            mapper.MapSaga(saga => saga.OrderId).ToMessage<OrderPlaced>(message => message.Id);
+
+        public Task Handle(OrderPlaced message, IMessageHandlerContext context) =>
+            RequestTimeout(context, TimeSpan.FromDays(1), new ShipmentDue(message.Id));
+
+        public Task Timeout(ShipmentDue state, IMessageHandlerContext context)
+        {
+            MarkAsComplete();
+            return context.SendLocal(new ShipOrder(state.Id));
+        }
     }
 
     public static class SalesEndpoint
