@@ -397,3 +397,17 @@ through `IFlurlRequest`, parsed by `FlurlHttp.GetClientForRequest`, open to `Bef
 `Flurl.Http.GeneratedExtensions`' HTTP methods sinks with argument 0 as the URL: a string, `Url` or `Uri` literal
 shows; an `IFlurlRequest` overload stays dynamic. `DownloadFileAsync` is left out because it also writes a file,
 which only following it finds. The call no longer goes into Flurl, so its `DateTime.UtcNow` is no longer reported.
+
+**2026-11-30, Solace and MailKit (agreed by the owner, who uses both).** Solace had no rules: it keeps sessions and
+messages in its native library, through its internal `Native.MAdapter`, so every message property set was a
+native exit point and a send showed nothing more. `unfollowed.solace-native` stops at `MAdapter`; sends name the
+message's `Destination` (`network.solace-send`, a property of the argument); `CreateSession` is the connection
+(its properties' `Host`) and a registration whose handler goes to the session it returns (`"returns-consumer"`,
+new in `EntryPoints.messageEntries`), tied to a topic by the session's `Subscribe`; `CreateFlow` names its queue
+and handler. `ContextFactory.Instance.CreateTopic(name)` keeps the name: `Values.transparentOperand` now says which
+operand a transparent call passes on, and a factory's `Create<T>(string)` returning `T` or `I<T>` passes on its
+argument. MailKit read mail without a trace (an IMAP folder's and a POP3 spool's calls showed only MailKit's
+`Stopwatch`): `network.mailkit-folder` and `network.mailkit-spool` name them, and the connect rule is split by
+overload, so a socket or stream overload's host (the second argument) shows. Not done: a Solace topic subscribed
+with a wildcard (`orders/>`) is not matched to the topics sent to; the session's subscriptions on a queue
+endpoint (`Subscribe(endpoint, topic, ...)`) are not read.

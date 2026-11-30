@@ -648,10 +648,30 @@
     // Email: MailKit sends a message on the connection Connect opened, which a call is not followed to; SendGrid
     // through an HTTP pipeline of its own.
     { "id": "network.mailkit-connect", "assembly": "MailKit", "type": "MailKit.MailService",
-      "members": ["Connect", "ConnectAsync"], "includeDerivedTypes": true, "kind": "sink", "category": "network",
+      "members": ["Connect", "ConnectAsync"], "whenFirstParameter": "System.String", "includeDerivedTypes": true, "kind": "sink", "category": "network",
       "payload": [{ "argument": 0, "role": "host" }] },
+    { "id": "network.mailkit-connect-uri", "assembly": "MailKit", "type": "MailKit.MailService",
+      "members": ["Connect", "ConnectAsync"], "whenFirstParameter": "System.Uri", "includeDerivedTypes": true, "kind": "sink", "category": "network",
+      "payload": [{ "argument": 0, "role": "host" }] },
+    // On a socket or stream the application opened: the host is the second argument.
+    { "id": "network.mailkit-connect-socket", "assembly": "MailKit", "type": "MailKit.MailService",
+      "members": ["Connect", "ConnectAsync"], "whenFirstParameter": "System.Net.Sockets.Socket", "includeDerivedTypes": true, "kind": "sink", "category": "network",
+      "payload": [{ "argument": 1, "role": "host" }] },
+    { "id": "network.mailkit-connect-stream", "assembly": "MailKit", "type": "MailKit.MailService",
+      "members": ["Connect", "ConnectAsync"], "whenFirstParameter": "System.IO.Stream", "includeDerivedTypes": true, "kind": "sink", "category": "network",
+      "payload": [{ "argument": 1, "role": "host" }] },
     { "id": "network.mailkit-send", "assembly": "MailKit", "type": "MailKit.MailTransport",
       "members": ["Send", "SendAsync"], "includeDerivedTypes": true, "kind": "sink", "category": "network" },
+    // Reading mail goes over the same connection: an IMAP folder's calls to the server, and a POP3 spool's.
+    { "id": "network.mailkit-folder", "assembly": "MailKit", "type": "MailKit.IMailFolder",
+      "members": ["Open*", "Close*", "Check*", "Status*", "Fetch*", "GetMessage*", "GetHeaders*", "GetBodyPart*", "GetStream*", "Search*", "Sort*",
+                  "Thread*", "Append*", "Replace*", "CopyTo*", "MoveTo*", "Store*", "Expunge*", "Create*", "Rename*", "Delete*", "Subscribe*", "Unsubscribe*",
+                  "GetSubfolder*", "GetQuota*", "SetQuota*", "GetMetadata*", "SetMetadata*", "GetAccessControlList*", "GetAccessRights*", "GetMyAccessRights*",
+                  "AddAccessRights*", "RemoveAccess*", "SetAccessRights*"],
+      "includeDerivedTypes": true, "kind": "sink", "category": "network" },
+    { "id": "network.mailkit-spool", "assembly": "MailKit", "type": "MailKit.MailSpool",
+      "members": ["GetMessage*", "GetHeaders*", "GetStream*", "DeleteMessage*", "DeleteAllMessages*", "Reset*"],
+      "includeDerivedTypes": true, "kind": "sink", "category": "network" },
     { "id": "http-out.sendgrid", "assembly": "SendGrid", "type": "SendGrid.BaseClient",
       "members": ["SendEmailAsync", "RequestAsync", "MakeRequest"], "includeDerivedTypes": true, "kind": "sink", "category": "http-out" },
 
@@ -678,6 +698,26 @@
       "members": ["Publish"], "includeDerivedTypes": true, "kind": "sink", "category": "network" },
     { "id": "network.masstransit-send", "assembly": "MassTransit.Abstractions", "type": "MassTransit.ISendEndpoint",
       "members": ["Send"], "includeDerivedTypes": true, "kind": "sink", "category": "network" },
+    // Solace keeps its sessions and messages in its native library, which every call reaches through MAdapter: a
+    // message's properties are set and read there too, so MAdapter is not followed, and the calls that reach the
+    // broker are named here. A session connects to the Host of the properties it is made with. A message goes to
+    // the topic or queue its Destination names, which ContextFactory's CreateTopic or CreateQueue makes from its
+    // name. A reply goes where the request asked.
+    { "id": "unfollowed.solace-native", "assembly": "SolaceSystems.Solclient.Messaging", "type": "SolaceSystems.Solclient.Messaging.Native.MAdapter",
+      "members": ["*"], "kind": "unfollowed" },
+    { "id": "network.solace-connect", "assembly": "SolaceSystems.Solclient.Messaging", "type": "SolaceSystems.Solclient.Messaging.IContext",
+      "members": ["CreateSession"], "includeDerivedTypes": true, "kind": "sink", "category": "network",
+      "payload": [{ "argument": 0, "property": "Host", "role": "host" }] },
+    { "id": "network.solace-send", "assembly": "SolaceSystems.Solclient.Messaging", "type": "SolaceSystems.Solclient.Messaging.ISession",
+      "members": ["Send", "SendRequest"], "whenFirstParameter": "SolaceSystems.Solclient.Messaging.IMessage", "includeDerivedTypes": true, "kind": "sink", "category": "network",
+      "payload": [{ "argument": 0, "property": "Destination", "role": "topic" }] },
+    { "id": "network.solace-transacted-send", "assembly": "SolaceSystems.Solclient.Messaging", "type": "SolaceSystems.Solclient.Messaging.ITransactedSession",
+      "members": ["Send"], "includeDerivedTypes": true, "kind": "sink", "category": "network",
+      "payload": [{ "argument": 0, "property": "Destination", "role": "topic" }] },
+    { "id": "network.solace-send-many", "assembly": "SolaceSystems.Solclient.Messaging", "type": "SolaceSystems.Solclient.Messaging.ISession",
+      "members": ["Send"], "whenFirstParameter": "SolaceSystems.Solclient.Messaging.IMessage[]", "includeDerivedTypes": true, "kind": "sink", "category": "network" },
+    { "id": "network.solace-reply", "assembly": "SolaceSystems.Solclient.Messaging", "type": "SolaceSystems.Solclient.Messaging.ISession",
+      "members": ["SendReply"], "includeDerivedTypes": true, "kind": "sink", "category": "network" },
 
     // Messaging libraries call a handler for each message they receive. "message-handler" is the delegate a
     // registration adds to a consumer; "message-queue" names the queue, on the call that makes the consumer or, with
@@ -714,6 +754,20 @@
     { "id": "network.kafka-subscribe", "assembly": "Confluent.Kafka", "type": "Confluent.Kafka.IConsumer`2",
       "members": ["Subscribe"], "whenFirstParameter": "System.String", "includeDerivedTypes": true, "kind": "registration", "category": "network",
       "payload": [{ "argument": 0, "role": "message-queue" }, { "argument": -1, "role": "message-consumer" }] },
+    // Solace: the handler given to CreateSession gets the messages of the topics the session it returns
+    // ("returns-consumer") subscribes to; the handler given to CreateFlow gets those of the queue the flow is made on.
+    { "id": "network.solace-session", "assembly": "SolaceSystems.Solclient.Messaging", "type": "SolaceSystems.Solclient.Messaging.IContext",
+      "members": ["CreateSession"], "includeDerivedTypes": true, "kind": "registration", "category": "network",
+      "payload": [{ "argument": 1, "role": "message-handler" }, { "argument": -1, "role": "returns-consumer" }] },
+    { "id": "network.solace-subscribe", "assembly": "SolaceSystems.Solclient.Messaging", "type": "SolaceSystems.Solclient.Messaging.ISession",
+      "members": ["Subscribe"], "whenFirstParameter": "SolaceSystems.Solclient.Messaging.ISubscription", "includeDerivedTypes": true, "kind": "registration", "category": "network",
+      "payload": [{ "argument": 0, "role": "message-topic" }, { "argument": -1, "role": "message-consumer" }] },
+    { "id": "network.solace-flow", "assembly": "SolaceSystems.Solclient.Messaging", "type": "SolaceSystems.Solclient.Messaging.ISession",
+      "members": ["CreateFlow"], "includeDerivedTypes": true, "kind": "registration", "category": "network",
+      "payload": [{ "argument": 3, "role": "message-handler" }, { "argument": 1, "role": "message-queue" }] },
+    { "id": "network.solace-transacted-flow", "assembly": "SolaceSystems.Solclient.Messaging", "type": "SolaceSystems.Solclient.Messaging.ITransactedSession",
+      "members": ["CreateFlow"], "includeDerivedTypes": true, "kind": "registration", "category": "network",
+      "payload": [{ "argument": 3, "role": "message-handler" }, { "argument": 1, "role": "message-queue" }] },
     // NServiceBus: an endpoint finds its handlers by scanning the application ("scanned-handlers": every type that
     // implements IHandleMessages<T>, the callback type the payload's property names), and calls Handle for each message of the type. Send, Publish and SendLocal send.
     { "id": "network.nservicebus-endpoint", "assembly": "NServiceBus.Core", "type": "NServiceBus.Endpoint",

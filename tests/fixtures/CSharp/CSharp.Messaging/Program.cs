@@ -278,3 +278,51 @@ namespace CSharp.Messaging.Configured
             channel.BasicPublish("", monitor.Get("spare").Queue, null, Encoding.UTF8.GetBytes("x"));
     }
 }
+
+namespace CSharp.Messaging.Broker
+{
+    using SolaceSystems.Solclient.Messaging;
+
+    // Solace: a message goes to the topic or queue its Destination names. A session's message handler gets the
+    // messages of the topics it subscribes to, and a flow's handler gets those of its queue.
+    public static class Solace
+    {
+        public static void Created(ISession session, string id)
+        {
+            using var message = ContextFactory.Instance.CreateMessage();
+            message.Destination = ContextFactory.Instance.CreateTopic("orders/created");
+            message.BinaryAttachment = Encoding.UTF8.GetBytes(id);
+            session.Send(message);
+        }
+
+        public static void Refund(ISession session, string id)
+        {
+            var message = session.CreateMessage();
+            message.Destination = ContextFactory.Instance.CreateQueue("refunds");
+            session.Send(message);
+        }
+
+        // Where the message goes is the caller's: dynamic.
+        public static void Forward(ISession session, IDestination to)
+        {
+            var message = session.CreateMessage();
+            message.Destination = to;
+            session.Send(message);
+        }
+
+        public static void Listen(IContext context)
+        {
+            var properties = new SessionProperties { Host = "tcp://broker.example.org:55555", VPNName = "default", UserName = "app" };
+            var session = context.CreateSession(properties, OnCreated, null);
+            session.Connect();
+            session.Subscribe(ContextFactory.Instance.CreateTopic("orders/created"), true);
+        }
+
+        public static IFlow Drain(ISession session) =>
+            session.CreateFlow(new FlowProperties(), ContextFactory.Instance.CreateQueue("refunds"), null, OnRefund, null);
+
+        private static void OnCreated(object? sender, MessageEventArgs e) => File.AppendAllText("created.log", e.Message.ApplicationMessageId);
+
+        private static void OnRefund(object? sender, MessageEventArgs e) => File.AppendAllText("refunds.log", e.Message.ApplicationMessageId);
+    }
+}

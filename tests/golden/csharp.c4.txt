@@ -11,7 +11,7 @@ container | container:CSharp.Endpoints | CSharp.Endpoints | C# · net8.0 | in sy
 container | container:CSharp.Functions | CSharp.Functions | C# · net8.0 | in system | web application,message consumer,background worker | 5 sources
 container | container:CSharp.FunctionsInProcess | CSharp.FunctionsInProcess | C# · net8.0 | in system | web application,message consumer,background worker | 5 sources
 container | container:CSharp.Grpc | CSharp.Grpc | C# · net8.0 | in system | web application | 3 sources
-container | container:CSharp.Messaging | CSharp.Messaging | C# · net8.0 | in system | message consumer | 15 sources
+container | container:CSharp.Messaging | CSharp.Messaging | C# · net8.0 | in system | message consumer | 17 sources
 container | container:CSharp.Middleware | CSharp.Middleware | C# · net8.0 | in system | web application | 9 sources
 container | container:CSharp.Orleans | CSharp.Orleans | C# · net8.0 | in system | web application,message consumer,background worker | 7 sources
 container | container:CSharp.Switch | CSharp.Switch | C# · net8.0 | in system | web application | 10 sources
@@ -80,6 +80,7 @@ component | component:CSharp.Grpc|CSharp.Grpc: | (global namespace) | C# namespa
 component | component:CSharp.Grpc|CSharp.Grpc:CSharp.Grpc.Inventory | CSharp.Grpc.Inventory | C# namespace | in container:CSharp.Grpc | handles requests,reaches out | 1 sources
 component | component:CSharp.Grpc|CSharp.Grpc:CSharp.Grpc.Restocking | CSharp.Grpc.Restocking | C# namespace | in container:CSharp.Grpc | reaches out | 1 sources
 component | component:CSharp.Messaging|CSharp.Messaging: | (global namespace) | C# namespace | in container:CSharp.Messaging | - | 1 sources
+component | component:CSharp.Messaging|CSharp.Messaging:CSharp.Messaging.Broker | CSharp.Messaging.Broker | C# namespace | in container:CSharp.Messaging | handles requests,reaches out | 1 sources
 component | component:CSharp.Messaging|CSharp.Messaging:CSharp.Messaging.Configured | CSharp.Messaging.Configured | C# namespace | in container:CSharp.Messaging | handles requests,reaches out | 1 sources
 component | component:CSharp.Messaging|CSharp.Messaging:CSharp.Messaging.Orders | CSharp.Messaging.Orders | C# namespace | in container:CSharp.Messaging | handles requests,reaches out | 1 sources
 component | component:CSharp.Messaging|CSharp.Messaging:CSharp.Messaging.Payments | CSharp.Messaging.Payments | C# namespace | in container:CSharp.Messaging | handles requests,reaches out | 1 sources
@@ -221,6 +222,7 @@ code | code:CSharp.Grpc|CSharp.Grpc:CSharp.Grpc.Inventory|CSharp.Grpc.Inventory.
 code | code:CSharp.Grpc|CSharp.Grpc:CSharp.Grpc.Restocking|CSharp.Grpc.Restocking.Restocker | Restocker | type | in component:CSharp.Grpc|CSharp.Grpc:CSharp.Grpc.Restocking | reaches out | 1 sources
 code | code:CSharp.Grpc|CSharp.Grpc:| (response built by a library function) |  (response built by a library function) | type | in component:CSharp.Grpc|CSharp.Grpc: | handles requests | 1 sources
 code | code:CSharp.Grpc|CSharp.Grpc:|Program | Program | type | in component:CSharp.Grpc|CSharp.Grpc: | - | 1 sources
+code | code:CSharp.Messaging|CSharp.Messaging:CSharp.Messaging.Broker|CSharp.Messaging.Broker.Solace | Solace | type | in component:CSharp.Messaging|CSharp.Messaging:CSharp.Messaging.Broker | handles requests,reaches out | 1 sources
 code | code:CSharp.Messaging|CSharp.Messaging:CSharp.Messaging.Configured|CSharp.Messaging.Configured.AuditQueue | AuditQueue | type | in component:CSharp.Messaging|CSharp.Messaging:CSharp.Messaging.Configured | - | 1 sources
 code | code:CSharp.Messaging|CSharp.Messaging:CSharp.Messaging.Configured|CSharp.Messaging.Configured.Channels | Channels | type | in component:CSharp.Messaging|CSharp.Messaging:CSharp.Messaging.Configured | handles requests,reaches out | 1 sources
 code | code:CSharp.Messaging|CSharp.Messaging:CSharp.Messaging.Configured|CSharp.Messaging.Configured.Endpoint | Endpoint | type | in component:CSharp.Messaging|CSharp.Messaging:CSharp.Messaging.Configured | - | 1 sources
@@ -285,7 +287,7 @@ code | code:CSharp.Worker|CSharp.Worker:CSharp.Worker.Reporting|CSharp.Worker.Re
 code | code:CSharp.Worker|CSharp.Worker:CSharp.Worker.Reporting|CSharp.Worker.Reporting.Schedule | Schedule | type | in component:CSharp.Worker|CSharp.Worker:CSharp.Worker.Reporting | - | 1 sources
 code | code:CSharp.Worker|CSharp.Worker:|Program | Program | type | in component:CSharp.Worker|CSharp.Worker: | reaches out | 1 sources
 external-system | external:database | Database | - | in - | - | 55 sources
-external-system | external:filesystem | File system | - | in - | - | 116 sources
+external-system | external:filesystem | File system | - | in - | - | 118 sources
 external-system | external:http | HTTP services | - | in - | - | 8 sources
 external-system | external:http:agent:4317 | agent:4317 | - | in - | - | 1 sources
 external-system | external:http:api.example.org | api.example.org | - | in - | - | 10 sources
@@ -310,7 +312,7 @@ external-system | external:library:CoreWCF | CoreWCF | - | in - | - | 4 sources
 external-system | external:library:Dapr | Dapr | - | in - | - | 8 sources
 external-system | external:library:Elastic.Clients.Elasticsearch | Elastic.Clients.Elasticsearch | - | in - | - | 2 sources
 external-system | external:library:Grpc.Core | Grpc.Core | - | in - | - | 1 sources
-external-system | external:library:MailKit | MailKit | - | in - | - | 2 sources
+external-system | external:library:MailKit | MailKit | - | in - | - | 9 sources
 external-system | external:library:MassTransit | MassTransit | - | in - | - | 2 sources
 external-system | external:library:Microsoft.AspNetCore.SignalR.Client | Microsoft.AspNetCore.SignalR.Client | - | in - | - | 2 sources
 external-system | external:library:Microsoft.Azure.Cosmos | Microsoft.Azure.Cosmos | - | in - | - | 3 sources
@@ -323,6 +325,7 @@ external-system | external:library:OpenTelemetry | OpenTelemetry | - | in - | - 
 external-system | external:library:Orleans | Orleans | - | in - | - | 8 sources
 external-system | external:library:RabbitMQ.Client | RabbitMQ.Client | - | in - | - | 17 sources
 external-system | external:library:SendGrid | SendGrid | - | in - | - | 1 sources
+external-system | external:library:SolaceSystems.Solclient.Messaging | SolaceSystems.Solclient.Messaging | - | in - | - | 6 sources
 external-system | external:library:StackExchange.Redis | StackExchange.Redis | - | in - | - | 6 sources
 external-system | external:native | Native libraries | - | in - | - | 5 sources
 external-system | external:network | Network | - | in - | - | 4 sources
@@ -350,7 +353,7 @@ code:CSharp.Clients|CSharp.Clients:CSharp.Clients.Files|CSharp.Clients.Files.Arc
 code:CSharp.Clients|CSharp.Clients:CSharp.Clients.GitHub|CSharp.Clients.GitHub.GitHubClient -> external:http:api.github.com | sends HTTP requests | HTTP | 2 sources
 code:CSharp.Clients|CSharp.Clients:CSharp.Clients.GitHub|CSharp.Clients.GitHub.Setup -> code:CSharp.Clients|CSharp.Clients:CSharp.Clients.GitHub|CSharp.Clients.GitHub.GitHubClient | uses | - | 1 sources
 code:CSharp.Clients|CSharp.Clients:CSharp.Clients.GitHub|CSharp.Clients.GitHub.Status -> external:http:status.example.org | sends HTTP requests | HTTP | 1 sources
-code:CSharp.Clients|CSharp.Clients:CSharp.Clients.Notifications|CSharp.Clients.Notifications.Mail -> external:library:MailKit | sends and receives over the network | - | 2 sources
+code:CSharp.Clients|CSharp.Clients:CSharp.Clients.Notifications|CSharp.Clients.Notifications.Mail -> external:library:MailKit | sends and receives over the network | - | 9 sources
 code:CSharp.Clients|CSharp.Clients:CSharp.Clients.Notifications|CSharp.Clients.Notifications.Mail -> external:library:SendGrid | sends HTTP requests | - | 1 sources
 code:CSharp.Clients|CSharp.Clients:|Program -> code:CSharp.Clients|CSharp.Clients:CSharp.Clients.Caching|CSharp.Clients.Caching.Cache | uses | - | 1 sources
 code:CSharp.Clients|CSharp.Clients:|Program -> code:CSharp.Clients|CSharp.Clients:CSharp.Clients.Documents|CSharp.Clients.Documents.Store | uses | - | 1 sources
@@ -508,6 +511,8 @@ code:CSharp.Grpc|CSharp.Grpc:CSharp.Grpc.Restocking|CSharp.Grpc.Restocking.Resto
 code:CSharp.Grpc|CSharp.Grpc:CSharp.Grpc.Restocking|CSharp.Grpc.Restocking.Restocker -> code:CSharp.Grpc|CSharp.Grpc:CSharp.Grpc.Inventory|CSharp.Grpc.Inventory.Stock | uses | - | 1 sources
 code:CSharp.Grpc|CSharp.Grpc:CSharp.Grpc.Restocking|CSharp.Grpc.Restocking.Restocker -> external:library:Grpc.Core | sends HTTP requests | - | 1 sources
 code:CSharp.Grpc|CSharp.Grpc:|Program -> code:CSharp.Grpc|CSharp.Grpc:CSharp.Grpc.Inventory|CSharp.Grpc.Inventory.StockService | uses | - | 1 sources
+code:CSharp.Messaging|CSharp.Messaging:CSharp.Messaging.Broker|CSharp.Messaging.Broker.Solace -> external:filesystem | writes files | - | 2 sources
+code:CSharp.Messaging|CSharp.Messaging:CSharp.Messaging.Broker|CSharp.Messaging.Broker.Solace -> external:library:SolaceSystems.Solclient.Messaging | sends and receives over the network | - | 4 sources
 code:CSharp.Messaging|CSharp.Messaging:CSharp.Messaging.Configured|CSharp.Messaging.Configured.Channels -> code:CSharp.Messaging|CSharp.Messaging:CSharp.Messaging.Configured|CSharp.Messaging.Configured.Endpoint | uses | - | 1 sources
 code:CSharp.Messaging|CSharp.Messaging:CSharp.Messaging.Configured|CSharp.Messaging.Configured.Channels -> external:filesystem | writes files | - | 1 sources
 code:CSharp.Messaging|CSharp.Messaging:CSharp.Messaging.Configured|CSharp.Messaging.Configured.Channels -> external:library:RabbitMQ.Client | sends and receives over the network | - | 4 sources
@@ -632,6 +637,7 @@ external:library:RabbitMQ.Client -> code:CSharp.Messaging|CSharp.Messaging:CShar
 external:library:RabbitMQ.Client -> code:CSharp.Messaging|CSharp.Messaging:CSharp.Messaging.Configured|CSharp.Messaging.Configured.Settlements | delivers messages to | - | 1 sources
 external:library:RabbitMQ.Client -> code:CSharp.Messaging|CSharp.Messaging:CSharp.Messaging.Orders|CSharp.Messaging.Orders.Listener | delivers messages to | - | 2 sources
 external:library:RabbitMQ.Client -> code:CSharp.Messaging|CSharp.Messaging:CSharp.Messaging.Refunds|CSharp.Messaging.Refunds.Poller | delivers messages to | - | 1 sources
+external:library:SolaceSystems.Solclient.Messaging -> code:CSharp.Messaging|CSharp.Messaging:CSharp.Messaging.Broker|CSharp.Messaging.Broker.Solace | delivers messages to | - | 2 sources
 external:library:StackExchange.Redis -> code:CSharp.Clients|CSharp.Clients:CSharp.Clients.Caching|CSharp.Clients.Caching.Cache | delivers messages to | - | 1 sources
 person:user -> code:CSharp.Blazor|CSharp.Blazor:CSharp.Blazor.Components.Pages|CSharp.Blazor.Components.Pages.Counter | sends HTTP requests to | HTTP | 4 sources
 person:user -> code:CSharp.Blazor|CSharp.Blazor:CSharp.Blazor.Components.Pages|CSharp.Blazor.Components.Pages.Home | sends HTTP requests to | HTTP | 1 sources
@@ -668,7 +674,7 @@ person:user -> code:CSharp.Orleans|CSharp.Orleans:|Program | sends HTTP requests
 person:user -> code:CSharp.Switch|CSharp.Switch:CSharp.Switch|CSharp.Switch.Orders | sends HTTP requests to | HTTP | 9 sources
 person:user -> code:CSharp.Table|CSharp.Table:CSharp.Table|CSharp.Table.Handlers | sends HTTP requests to | HTTP | 2 sources
 person:user -> code:CSharp.Telemetry|CSharp.Telemetry:|Program | sends HTTP requests to | HTTP | 1 sources
-view context | context of system | 45 elements | 2370 x 2737
+view context | context of system | 46 elements | 2370 x 2737
   external:filesystem -> system | notifies of changed files | - | 1 sources
   external:library:Amazon.SQS -> system | delivers messages to | - | 1 sources
   external:library:Azure.Messaging.ServiceBus -> system | delivers messages to | - | 2 sources
@@ -682,11 +688,12 @@ view context | context of system | 45 elements | 2370 x 2737
   external:library:NServiceBus -> system | delivers messages to | - | 1 sources
   external:library:Orleans -> system | delivers messages to | - | 3 sources
   external:library:RabbitMQ.Client -> system | delivers messages to | - | 9 sources
+  external:library:SolaceSystems.Solclient.Messaging -> system | delivers messages to | - | 2 sources
   external:library:StackExchange.Redis -> system | delivers messages to | - | 1 sources
   person:user -> system | sends HTTP requests to | HTTP | 89 sources
   system -> external:database | reads and writes data | CSharp.Wrappers, Dapper | 55 sources
   system -> external:filesystem | reads files | AWSSDK.DynamoDBv2, AWSSDK.S3, AWSSDK.SQS and 10 more | 37 sources
-  system -> external:filesystem | writes files | AWSSDK.DynamoDBv2, AWSSDK.S3, AWSSDK.SQS and 7 more | 78 sources
+  system -> external:filesystem | writes files | AWSSDK.DynamoDBv2, AWSSDK.S3, AWSSDK.SQS and 7 more | 80 sources
   system -> external:http | sends HTTP requests | AWSSDK.SQS, HTTP, log4net | 8 sources
   system -> external:http:agent:4317 | sends HTTP requests | OpenTelemetry | 1 sources
   system -> external:http:api.example.org | sends HTTP requests | CSharp.Wrappers, Flurl.Http, HTTP | 10 sources
@@ -711,7 +718,7 @@ view context | context of system | 45 elements | 2370 x 2737
   system -> external:library:Dapr | sends and receives over the network | - | 3 sources
   system -> external:library:Elastic.Clients.Elasticsearch | reads and writes data | - | 2 sources
   system -> external:library:Grpc.Core | sends HTTP requests | - | 1 sources
-  system -> external:library:MailKit | sends and receives over the network | - | 2 sources
+  system -> external:library:MailKit | sends and receives over the network | - | 9 sources
   system -> external:library:MassTransit | sends and receives over the network | - | 1 sources
   system -> external:library:Microsoft.AspNetCore.SignalR.Client | sends and receives over the network | - | 1 sources
   system -> external:library:Microsoft.Azure.Cosmos | reads and writes data | - | 3 sources
@@ -723,12 +730,13 @@ view context | context of system | 45 elements | 2370 x 2737
   system -> external:library:Orleans | sends and receives over the network | - | 3 sources
   system -> external:library:RabbitMQ.Client | sends and receives over the network | - | 8 sources
   system -> external:library:SendGrid | sends HTTP requests | - | 1 sources
+  system -> external:library:SolaceSystems.Solclient.Messaging | sends and receives over the network | - | 4 sources
   system -> external:library:StackExchange.Redis | reads and writes data | - | 3 sources
   system -> external:library:StackExchange.Redis | sends and receives over the network | - | 2 sources
   system -> external:native | calls native code | AWSSDK.DynamoDBv2, AWSSDK.S3, AWSSDK.SQS and 1 more | 5 sources
   system -> external:network | sends and receives over the network | AWSSDK.SQS, RabbitMQ.Client, StackExchange.Redis and 1 more | 4 sources
   system -> external:processes | starts or inspects processes | MassTransit, Microsoft.Azure.Cosmos.Client, NLog and 1 more | 5 sources
-view containers | containers of system | 65 elements | 3168 x 3990
+view containers | containers of system | 66 elements | 3144 x 3990
   container:CSharp.Blazor -> external:filesystem | writes files | - | 2 sources
   container:CSharp.Clients -> external:filesystem | reads files | MongoDB.Driver | 2 sources
   container:CSharp.Clients -> external:filesystem | writes files | - | 2 sources
@@ -736,7 +744,7 @@ view containers | containers of system | 65 elements | 3168 x 3990
   container:CSharp.Clients -> external:http:api.github.com | sends HTTP requests | HTTP | 2 sources
   container:CSharp.Clients -> external:http:status.example.org | sends HTTP requests | HTTP | 1 sources
   container:CSharp.Clients -> external:library:Azure.Storage.Blobs | sends HTTP requests | - | 2 sources
-  container:CSharp.Clients -> external:library:MailKit | sends and receives over the network | - | 2 sources
+  container:CSharp.Clients -> external:library:MailKit | sends and receives over the network | - | 9 sources
   container:CSharp.Clients -> external:library:Microsoft.AspNetCore.SignalR.Client | sends and receives over the network | - | 1 sources
   container:CSharp.Clients -> external:library:MongoDB.Driver | reads and writes data | - | 3 sources
   container:CSharp.Clients -> external:library:SendGrid | sends HTTP requests | - | 1 sources
@@ -779,12 +787,13 @@ view containers | containers of system | 65 elements | 3168 x 3990
   container:CSharp.Grpc -> external:filesystem | writes files | - | 1 sources
   container:CSharp.Grpc -> external:library:Grpc.Core | sends HTTP requests | - | 1 sources
   container:CSharp.Messaging -> external:filesystem | reads files | NServiceBus.Core | 1 sources
-  container:CSharp.Messaging -> external:filesystem | writes files | NServiceBus.Core | 15 sources
+  container:CSharp.Messaging -> external:filesystem | writes files | NServiceBus.Core | 17 sources
   container:CSharp.Messaging -> external:library:Azure.Messaging.ServiceBus | sends and receives over the network | - | 1 sources
   container:CSharp.Messaging -> external:library:Confluent.Kafka | sends and receives over the network | - | 2 sources
   container:CSharp.Messaging -> external:library:MassTransit | sends and receives over the network | - | 1 sources
   container:CSharp.Messaging -> external:library:NServiceBus | sends and receives over the network | - | 1 sources
   container:CSharp.Messaging -> external:library:RabbitMQ.Client | sends and receives over the network | - | 8 sources
+  container:CSharp.Messaging -> external:library:SolaceSystems.Solclient.Messaging | sends and receives over the network | - | 4 sources
   container:CSharp.Messaging -> external:native | calls native code | Confluent.Kafka | 1 sources
   container:CSharp.Messaging -> external:network | sends and receives over the network | RabbitMQ.Client | 1 sources
   container:CSharp.Messaging -> external:processes | starts or inspects processes | MassTransit | 1 sources
@@ -820,6 +829,7 @@ view containers | containers of system | 65 elements | 3168 x 3990
   external:library:NServiceBus -> container:CSharp.Messaging | delivers messages to | - | 1 sources
   external:library:Orleans -> container:CSharp.Orleans | delivers messages to | - | 3 sources
   external:library:RabbitMQ.Client -> container:CSharp.Messaging | delivers messages to | - | 9 sources
+  external:library:SolaceSystems.Solclient.Messaging -> container:CSharp.Messaging | delivers messages to | - | 2 sources
   external:library:StackExchange.Redis -> container:CSharp.Clients | delivers messages to | - | 1 sources
   person:user -> container:CSharp.Blazor | sends HTTP requests to | HTTP | 7 sources
   person:user -> container:CSharp.Controllers | sends HTTP requests to | HTTP | 16 sources
@@ -858,7 +868,7 @@ view components:CSharp.Clients | components of container:CSharp.Clients | 19 ele
   component:CSharp.Clients|CSharp.Clients:CSharp.Clients.Files -> external:library:Azure.Storage.Blobs | sends HTTP requests | - | 2 sources
   component:CSharp.Clients|CSharp.Clients:CSharp.Clients.GitHub -> external:http:api.github.com | sends HTTP requests | HTTP | 2 sources
   component:CSharp.Clients|CSharp.Clients:CSharp.Clients.GitHub -> external:http:status.example.org | sends HTTP requests | HTTP | 1 sources
-  component:CSharp.Clients|CSharp.Clients:CSharp.Clients.Notifications -> external:library:MailKit | sends and receives over the network | - | 2 sources
+  component:CSharp.Clients|CSharp.Clients:CSharp.Clients.Notifications -> external:library:MailKit | sends and receives over the network | - | 9 sources
   component:CSharp.Clients|CSharp.Clients:CSharp.Clients.Notifications -> external:library:SendGrid | sends HTTP requests | - | 1 sources
   external:library:Microsoft.AspNetCore.SignalR.Client -> component:CSharp.Clients|CSharp.Clients:CSharp.Clients.Chat | delivers messages to | - | 1 sources
   external:library:StackExchange.Redis -> component:CSharp.Clients|CSharp.Clients:CSharp.Clients.Caching | delivers messages to | - | 1 sources
@@ -985,10 +995,12 @@ view components:CSharp.Grpc | components of container:CSharp.Grpc | 6 elements |
   component:CSharp.Grpc|CSharp.Grpc:CSharp.Grpc.Restocking -> external:library:Grpc.Core | sends HTTP requests | - | 1 sources
   person:user -> component:CSharp.Grpc|CSharp.Grpc: | sends HTTP requests to | HTTP | 1 sources
   person:user -> component:CSharp.Grpc|CSharp.Grpc:CSharp.Grpc.Inventory | sends HTTP requests to | HTTP | 1 sources
-view components:CSharp.Messaging | components of container:CSharp.Messaging | 17 elements | 1491 x 1032
+view components:CSharp.Messaging | components of container:CSharp.Messaging | 19 elements | 1788 x 1032
   component:CSharp.Messaging|CSharp.Messaging: -> component:CSharp.Messaging|CSharp.Messaging:CSharp.Messaging.Orders | uses | - | 1 sources
   component:CSharp.Messaging|CSharp.Messaging: -> component:CSharp.Messaging|CSharp.Messaging:CSharp.Messaging.Payments | uses | - | 1 sources
   component:CSharp.Messaging|CSharp.Messaging: -> component:CSharp.Messaging|CSharp.Messaging:CSharp.Messaging.Shipping | uses | - | 1 sources
+  component:CSharp.Messaging|CSharp.Messaging:CSharp.Messaging.Broker -> external:filesystem | writes files | - | 2 sources
+  component:CSharp.Messaging|CSharp.Messaging:CSharp.Messaging.Broker -> external:library:SolaceSystems.Solclient.Messaging | sends and receives over the network | - | 4 sources
   component:CSharp.Messaging|CSharp.Messaging:CSharp.Messaging.Configured -> external:filesystem | writes files | - | 6 sources
   component:CSharp.Messaging|CSharp.Messaging:CSharp.Messaging.Configured -> external:library:RabbitMQ.Client | sends and receives over the network | - | 7 sources
   component:CSharp.Messaging|CSharp.Messaging:CSharp.Messaging.Orders -> external:filesystem | writes files | - | 2 sources
@@ -1014,6 +1026,7 @@ view components:CSharp.Messaging | components of container:CSharp.Messaging | 17
   external:library:RabbitMQ.Client -> component:CSharp.Messaging|CSharp.Messaging:CSharp.Messaging.Configured | delivers messages to | - | 6 sources
   external:library:RabbitMQ.Client -> component:CSharp.Messaging|CSharp.Messaging:CSharp.Messaging.Orders | delivers messages to | - | 2 sources
   external:library:RabbitMQ.Client -> component:CSharp.Messaging|CSharp.Messaging:CSharp.Messaging.Refunds | delivers messages to | - | 1 sources
+  external:library:SolaceSystems.Solclient.Messaging -> component:CSharp.Messaging|CSharp.Messaging:CSharp.Messaging.Broker | delivers messages to | - | 2 sources
 view components:CSharp.Middleware | components of container:CSharp.Middleware | 3 elements | 314 x 802
   component:CSharp.Middleware|CSharp.Middleware: -> component:CSharp.Middleware|CSharp.Middleware:CSharp.Middleware | uses | - | 1 sources
   person:user -> component:CSharp.Middleware|CSharp.Middleware:CSharp.Middleware | sends HTTP requests to | HTTP | 8 sources
@@ -1125,7 +1138,7 @@ view code:CSharp.Clients|CSharp.Clients:CSharp.Clients.GitHub | code of componen
   code:CSharp.Clients|CSharp.Clients:CSharp.Clients.GitHub|CSharp.Clients.GitHub.Setup -> code:CSharp.Clients|CSharp.Clients:CSharp.Clients.GitHub|CSharp.Clients.GitHub.GitHubClient | uses | - | 1 sources
   code:CSharp.Clients|CSharp.Clients:CSharp.Clients.GitHub|CSharp.Clients.GitHub.Status -> external:http:status.example.org | sends HTTP requests | HTTP | 1 sources
 view code:CSharp.Clients|CSharp.Clients:CSharp.Clients.Notifications | code of component:CSharp.Clients|CSharp.Clients:CSharp.Clients.Notifications | 3 elements | 528 x 572
-  code:CSharp.Clients|CSharp.Clients:CSharp.Clients.Notifications|CSharp.Clients.Notifications.Mail -> external:library:MailKit | sends and receives over the network | - | 2 sources
+  code:CSharp.Clients|CSharp.Clients:CSharp.Clients.Notifications|CSharp.Clients.Notifications.Mail -> external:library:MailKit | sends and receives over the network | - | 9 sources
   code:CSharp.Clients|CSharp.Clients:CSharp.Clients.Notifications|CSharp.Clients.Notifications.Mail -> external:library:SendGrid | sends HTTP requests | - | 1 sources
 view code:CSharp.Cloud|CSharp.Cloud: | code of component:CSharp.Cloud|CSharp.Cloud: | 9 elements | 1740 x 913
   code:CSharp.Cloud|CSharp.Cloud:|Program -> component:CSharp.Cloud|CSharp.Cloud:CSharp.Cloud.Catalog | uses | - | 2 sources
@@ -1380,6 +1393,10 @@ view code:CSharp.Messaging|CSharp.Messaging: | code of component:CSharp.Messagin
   code:CSharp.Messaging|CSharp.Messaging:|Program -> component:CSharp.Messaging|CSharp.Messaging:CSharp.Messaging.Orders | uses | - | 1 sources
   code:CSharp.Messaging|CSharp.Messaging:|Program -> component:CSharp.Messaging|CSharp.Messaging:CSharp.Messaging.Payments | uses | - | 1 sources
   code:CSharp.Messaging|CSharp.Messaging:|Program -> component:CSharp.Messaging|CSharp.Messaging:CSharp.Messaging.Shipping | uses | - | 1 sources
+view code:CSharp.Messaging|CSharp.Messaging:CSharp.Messaging.Broker | code of component:CSharp.Messaging|CSharp.Messaging:CSharp.Messaging.Broker | 3 elements | 324 x 691
+  code:CSharp.Messaging|CSharp.Messaging:CSharp.Messaging.Broker|CSharp.Messaging.Broker.Solace -> external:filesystem | writes files | - | 2 sources
+  code:CSharp.Messaging|CSharp.Messaging:CSharp.Messaging.Broker|CSharp.Messaging.Broker.Solace -> external:library:SolaceSystems.Solclient.Messaging | sends and receives over the network | - | 4 sources
+  external:library:SolaceSystems.Solclient.Messaging -> code:CSharp.Messaging|CSharp.Messaging:CSharp.Messaging.Broker|CSharp.Messaging.Broker.Solace | delivers messages to | - | 2 sources
 view code:CSharp.Messaging|CSharp.Messaging:CSharp.Messaging.Configured | code of component:CSharp.Messaging|CSharp.Messaging:CSharp.Messaging.Configured | 9 elements | 912 x 1262
   code:CSharp.Messaging|CSharp.Messaging:CSharp.Messaging.Configured|CSharp.Messaging.Configured.Channels -> code:CSharp.Messaging|CSharp.Messaging:CSharp.Messaging.Configured|CSharp.Messaging.Configured.Endpoint | uses | - | 1 sources
   code:CSharp.Messaging|CSharp.Messaging:CSharp.Messaging.Configured|CSharp.Messaging.Configured.Channels -> external:filesystem | writes files | - | 1 sources

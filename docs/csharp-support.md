@@ -257,7 +257,10 @@ Also new, outside the recognizer:
   `ServiceBusReceiver.ReceiveMessage(s)Async`, Kafka's `Consume`), and the method that calls it is the entry point
   (an async method, not its state machine). The queue is the call's own `"message-queue"` (`BasicGet("audit")`),
   or is named where the receiver is made (`CreateReceiver("refunds")`) or subscribed (Kafka's `Subscribe(topic)`,
-  a tying call). The entry point is complete when the queue is a constant, unresolved otherwise. A consumer type is read like a hosted service: MassTransit's `AddConsumer<T>()`
+  a tying call). Solace's `IContext.CreateSession(properties, handler, ...)` gives the handler to the session it
+  returns (`"returns-consumer"`), and the session's `Subscribe(topic)` ties it to a topic; a flow
+  (`ISession.CreateFlow(..., queue, ..., handler, ...)`) delivers its queue's messages to its own handler. The
+  entry point is complete when the queue is a constant, unresolved otherwise. A consumer type is read like a hosted service: MassTransit's `AddConsumer<T>()`
   (`network.masstransit-add-consumer`, whose `"consumer-type"` payload is the index of the type argument) and the
   callback rule `network.masstransit-consumer` (`IConsumer<TMessage>.Consume`) make each registered consumer's
   `Consume` an entry point, at the message type its parameter is a `ConsumeContext<T>` of. NServiceBus has no
@@ -299,9 +302,11 @@ Also new, outside the recognizer:
   also match by attribute (`"markedCalls": true`): its type is an attribute, and a call to a method it marks is
   the effect, with the attribute's arguments as payload. Refit's verb attributes (`[Get("/products/{id}")]` on an
   interface method, `http-out.refit` on their base `HttpMethodAttribute`) make each call to such a method an HTTP
-  call to its path. Email: MailKit sends on the connection `Connect` opened, which a call is not followed to, so
-  `Connect` (with the host) and `Send` are network exit points (`network.mailkit-*`); SendGrid's `SendEmailAsync`
-  is an HTTP one (`http-out.sendgrid`). A typed HTTP client's base address comes before its relative URLs:
+  call to its path. Email: MailKit sends and reads on the connection `Connect` opened, which a call is not followed
+  to, so `Connect` (with the host: the first argument, a URI, or the second on a socket or stream the application
+  opened), `Send`, an IMAP folder's calls to the server (`IMailFolder.Open`, `Fetch`, `Search`, `GetMessage`,
+  `Append`, `Store`, ...) and a POP3 spool's (`GetMessage*`, `DeleteMessage*`, ...) are network exit points
+  (`network.mailkit-*`); SendGrid's `SendEmailAsync` is an HTTP one (`http-out.sendgrid`). A typed HTTP client's base address comes before its relative URLs:
   `AddHttpClient<TClient>(c => c.BaseAddress = new Uri(...))` (`http-out.typed-client`, the `"typed-http-client"`
   payload is the index of the type argument) gives the client type the constant its configuration delegate sets
   `BaseAddress` to (`http-out.base-address`), and an HTTP call the client makes through the `HttpClient` it keeps
@@ -396,8 +401,15 @@ Also new, outside the recognizer:
   connection's DNS lookup. Sink rules of category `network` name the calls that send, as for Entity Framework
   Core: RabbitMQ's `BasicPublish` (the routing key is the payload; `whenParameters` tells the overloads apart),
   Kafka's `Produce`/`ProduceAsync` (the topic), Azure Service Bus's `ServiceBusSender.Send*`/`Schedule*`, and
-  MassTransit's `Publish` and `Send`. Fixture: `CSharp.Messaging` (`CSharp.Messaging.Publishing`, and a loop over
-  Kafka's `Consume` in `CSharp.Messaging.Refunds`).
+  MassTransit's `Publish` and `Send`. Solace keeps its sessions and messages in its native library, reached
+  through its internal `Native.MAdapter`, so even setting a message's properties was a P/Invoke exit point:
+  `unfollowed.solace-native` stops there, and `ISession.Send`/`SendRequest` (and a transacted session's `Send`)
+  send to the message's `Destination` (`network.solace-send`, the payload a property of the argument), which
+  `ContextFactory.Instance.CreateTopic("orders/created")` or `CreateQueue(name)` makes from its name: a factory's
+  `Create<T>(string)` that returns a `T` or an `I<T>` keeps the string's value. `IContext.CreateSession` is also
+  the connection, to its properties' `Host` (`network.solace-connect`). Fixture: `CSharp.Messaging`
+  (`CSharp.Messaging.Publishing`, `CSharp.Messaging.Broker` for Solace, and a loop over Kafka's `Consume` in
+  `CSharp.Messaging.Refunds`).
 - **Hosted services**: background work the generic host starts by itself is an entry point of category
   `background`. `AddHostedService<T>()` is a registration (`background.add-hosted-service`) whose
   `"hosted-service-type"` payload is the index of the type argument that is the service, and callback rules of

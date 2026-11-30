@@ -249,11 +249,13 @@ let tests =
                     Some "CSharp.Messaging.Shipping.OrderShipped", EffectCategory.Network, Completeness.Complete, "CSharp.Messaging.Shipping.ShippedConsumer::Consume"
                     Some "audit", EffectCategory.Network, Completeness.Complete, "CSharp.Messaging.Refunds.Poller::Drain"
                     Some "orders", EffectCategory.Network, Completeness.Complete, "CSharp.Messaging.Orders.Listener/<>c::<Start>b__0_0"
+                    Some "orders/created", EffectCategory.Network, Completeness.Complete, "CSharp.Messaging.Broker.Solace::OnCreated"
                     Some "payments", EffectCategory.Network, Completeness.Complete, "CSharp.Messaging.Payments.Listener::Handle"
+                    Some "refunds", EffectCategory.Network, Completeness.Complete, "CSharp.Messaging.Broker.Solace::OnRefund"
                     Some "refunds", EffectCategory.Network, Completeness.Complete, "CSharp.Messaging.Refunds.Poller::RunAsync"
                     Some "refunds-requested", EffectCategory.Network, Completeness.Complete, "CSharp.Messaging.Refunds.Poller::Consume"
                     Some "returns", EffectCategory.Network, Completeness.Complete, "CSharp.Messaging.Orders.Listener::OnReturn" ]
-                  "RabbitMQ's Received with BasicConsume (two overloads), Service Bus's ProcessMessageAsync with CreateProcessor, MassTransit's AddConsumer at its message type, an NServiceBus handler found by scanning, a loop over Kafka's Consume at the topic it subscribed to; not the error handler, nor a consumer never registered"
+                  "RabbitMQ's Received with BasicConsume (two overloads), Service Bus's ProcessMessageAsync with CreateProcessor, MassTransit's AddConsumer at its message type, an NServiceBus handler found by scanning, a loop over Kafka's Consume at the topic it subscribed to, Solace's session handler at the topic the session subscribes to and a flow's at its queue; not the error handler, nor a consumer never registered"
 
               let traced (handler: string) =
                   let e = entries m "CSharp.Messaging" |> List.find (fun e -> e.HandlerMember = handler)
@@ -470,9 +472,16 @@ let tests =
               Expect.equal
                   (calls "Notifications.Mail")
                   [ EffectCategory.HttpOut, "BaseClient::SendEmailAsync", None
+                    EffectCategory.Network, "IMailFolder::OpenAsync", None
+                    EffectCategory.Network, "IMailFolder::SearchAsync", None
+                    EffectCategory.Network, "MailService::ConnectAsync", Some "imaps://imap.example.org"
+                    EffectCategory.Network, "MailService::ConnectAsync", Some "pop.example.org"
+                    EffectCategory.Network, "MailService::ConnectAsync", Some "relay.example.org"
                     EffectCategory.Network, "MailService::ConnectAsync", Some "smtp.example.org"
+                    EffectCategory.Network, "MailSpool::GetMessageAsync", None
+                    EffectCategory.Network, "MailTransport::SendAsync", None
                     EffectCategory.Network, "MailTransport::SendAsync", None ]
-                  "email: MailKit's connection and send, SendGrid's request"
+                  "email: MailKit's connection (by host, URI or on a stream), sending and reading (IMAP, POP3), SendGrid's request"
 
               Expect.equal
                   (calls "GitHub.GitHubClient")
@@ -693,6 +702,24 @@ let tests =
               Expect.equal (sent "Shipped") [ "MassTransit.IPublishEndpoint::Publish", None, Confidence.High ] "MassTransit"
               Expect.equal (sent "Placed") [ "Confluent.Kafka.IProducer`2::ProduceAsync", Some "placed", Confidence.High ] "Kafka, to the topic"
               Expect.equal (sent "Cancelled") [ "Confluent.Kafka.IProducer`2::Produce", Some "cancelled", Confidence.High ] "Kafka, without waiting"
+
+              // Solace: the message's Destination, made from its name; the session's host where it is made. Nothing
+              // inside Solace's native layer (a message's properties live there) is an exit point.
+              let solace =
+                  m.ExitPoints
+                  |> List.filter (fun x -> x.Member.StartsWith "CSharp.Messaging.Broker.Solace::")
+                  |> List.map (fun x -> x.Member.Substring(x.Member.IndexOf "::" + 2), x.Category, x.RuleId, x.Payload |> Option.bind (fun p -> p.Value))
+                  |> List.sort
+
+              Expect.equal
+                  solace
+                  [ "Created", EffectCategory.Network, "network.solace-send", Some "orders/created"
+                    "Forward", EffectCategory.Network, "network.solace-send", None
+                    "Listen", EffectCategory.Network, "network.solace-connect", Some "tcp://broker.example.org:55555"
+                    "OnCreated", EffectCategory.FilesystemWrite, "filesystem-write.file", Some "created.log"
+                    "OnRefund", EffectCategory.FilesystemWrite, "filesystem-write.file", Some "refunds.log"
+                    "Refund", EffectCategory.Network, "network.solace-send", Some "refunds" ]
+                  "Solace, to the topic or queue"
           }
 
           test "hosted services, timers and scheduled jobs: what a host, a timer or a scheduler starts is background work, an entry point of its own" {
