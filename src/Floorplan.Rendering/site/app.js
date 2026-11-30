@@ -969,6 +969,7 @@
     append(page, [
       el("p", { class: "muted" }, "Target frameworks: ", tfms.join(", ") || "none",
         catalogs.length ? " · Catalogs: " + catalogs.join(", ") : ""),
+      contextSummary(),
       el("h2", null, "Projects"),
       el("div", { class: "table-wrap" }, el("table", null,
         // The project name reads from the left, the last column ends at the right edge, the rest are centred.
@@ -989,6 +990,60 @@
         }))))
     ]);
     main.appendChild(page);
+  }
+
+  // The system context in small: who and what calls the system, the system, and what it calls. The externals are
+  // grouped by what passes between them and the system, so that dozens of them still fit; each group opens the
+  // context view with its first element selected.
+  function contextSummary() {
+    var v = c4Views.context;
+    var system = v && v.elements.map(function (id) { return c4Elements[id]; }).filter(function (e) { return e && e.kind === "software-system" && e.id === v.scope; })[0]
+      || v && v.elements.map(function (id) { return c4Elements[id]; }).filter(function (e) { return e && e.kind === "software-system"; })[0];
+    if (!system) return null;
+    // An element in one group, with every way it is related ("reads files and writes files"); the arrow gives the
+    // direction, so "sends HTTP requests to" loses its "to".
+    function groups(rels, otherEnd) {
+      var waysOf = {};
+      rels.forEach(function (rel) {
+        var id = otherEnd(rel), way = rel.description.replace(/ to$/, "");
+        if (!c4Elements[id]) return;
+        var w = waysOf[id] = waysOf[id] || [];
+        if (w.indexOf(way) < 0) w.push(way);
+      });
+      var byWays = groupBy(Object.keys(waysOf), function (id) { return waysOf[id].sort().join(" and "); });
+      return Object.keys(byWays).map(function (way) {
+        return { way: way, elements: byWays[way].map(function (id) { return c4Elements[id]; }).sort(c4ByName) };
+      }).sort(function (a, b) { return b.elements.length - a.elements.length || a.way.localeCompare(b.way); });
+    }
+    var callers = groups(v.relationships.filter(function (rel) { return rel.to === system.id && rel.from !== system.id; }), function (rel) { return rel.from; });
+    var called = groups(v.relationships.filter(function (rel) { return rel.from === system.id && rel.to !== system.id; }), function (rel) { return rel.to; });
+    function card(g) {
+      var kinds = Array.from(new Set(g.elements.map(function (e) { return e.kind; })));
+      // As many names as fit on the card's line; the count of the rest stays visible.
+      var shown = [g.elements[0].name], length = g.elements[0].name.length;
+      for (var i = 1; i < g.elements.length && length + 2 + g.elements[i].name.length <= 34; i++) {
+        shown.push(g.elements[i].name); length += 2 + g.elements[i].name.length;
+      }
+      var more = g.elements.length - shown.length;
+      return el("a", { class: "ctx-group c4-" + (kinds.length === 1 ? kinds[0] : "external-system"), href: c4Link(v.id, g.elements[0].id),
+        title: g.elements.map(function (e) { return e.name; }).join("\n") },
+        el("span", { class: "ctx-line" }, el("span", { class: "ctx-names" }, shown.join(", ")),
+          more > 0 ? el("span", { class: "ctx-more" }, "+" + more + " more") : null),
+        el("span", { class: "ctx-way" }, g.way));
+    }
+    function column(list, side, empty) {
+      return el("div", { class: "ctx-col ctx-" + side },
+        list.length ? list.map(function (g) { return card(g); }) : el("p", { class: "muted ctx-none" }, empty));
+    }
+    return el("section", { class: "ctx", "aria-label": "System context" },
+      el("h2", null, "System context ", el("a", { class: "ctx-open", href: c4Link(v.id) }, "Open the architecture ›")),
+      el("div", { class: "ctx-diagram" },
+        column(callers, "in", "Nothing calls it from outside."),
+        el("span", { class: "ctx-arrow", "aria-hidden": "true" }, callers.length ? "→" : ""),
+        el("a", { class: "ctx-system", href: c4Link(v.id, system.id) },
+          el("span", { class: "ctx-names" }, system.name), el("span", { class: "ctx-way" }, system.description || "")),
+        el("span", { class: "ctx-arrow", "aria-hidden": "true" }, called.length ? "→" : ""),
+        column(called, "out", "It calls nothing outside itself.")));
   }
 
   // ---------- SVG graph with pan and zoom ----------

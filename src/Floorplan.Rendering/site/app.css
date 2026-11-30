@@ -331,6 +331,33 @@ ul.plain li { padding: 3px 0; }
 .c4-outside.c4-container .c4-shape, .c4-outside.c4-component .c4-shape { stroke-dasharray: 5 3; }
 .c4-el:hover .c4-shape, .c4-el:focus .c4-shape { stroke: var(--accent); stroke-width: 2.5; }
 .c4-el.selected .c4-shape { stroke: var(--text); stroke-width: 3; }
+/* The overview's system context in small: callers, the system, what it calls. */
+.ctx h2 { display: flex; align-items: baseline; gap: 12px; }
+.ctx-open { font-size: 13px; font-weight: 400; }
+.ctx-diagram { display: grid; grid-template-columns: minmax(0, 1fr) 32px minmax(180px, 260px) 32px minmax(0, 1fr); align-items: center; gap: 8px; margin: 12px 0 8px; }
+.ctx-col { display: flex; flex-direction: column; gap: 8px; }
+.ctx-in { align-items: flex-end; }
+.ctx-out { align-items: flex-start; }
+.ctx-group, .ctx-system { display: flex; flex-direction: column; gap: 2px; padding: 8px 12px; border-radius: 8px; color: #ffffff; text-decoration: none;
+  border: 1px solid rgba(0, 0, 0, 0.25); max-width: 100%; min-width: 0; }
+.ctx-group { width: 340px; background: var(--c4-external); }
+.ctx-group.c4-person { background: var(--c4-person); border-radius: 18px; }
+.ctx-group.c4-software-system, .ctx-system { background: var(--c4-system); }
+.ctx-system { padding: 16px; text-align: center; }
+.ctx-system .ctx-names { font-size: 15px; }
+.ctx-group:hover, .ctx-group:focus, .ctx-system:hover, .ctx-system:focus { outline: 2.5px solid var(--accent); outline-offset: 0; }
+.ctx-names { font-weight: 650; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ctx-line { display: flex; gap: 6px; align-items: baseline; min-width: 0; }
+.ctx-more { font-size: 12px; opacity: 0.85; white-space: nowrap; flex: none; }
+.ctx-way { font-size: 12px; opacity: 0.9; }
+.ctx-arrow { color: var(--muted); font-size: 20px; text-align: center; }
+.ctx-none { margin: 0; font-size: 13px; }
+@media (max-width: 900px) {
+  .ctx-diagram { grid-template-columns: minmax(0, 1fr); justify-items: stretch; }
+  .ctx-col { align-items: stretch; }
+  .ctx-group { width: auto; }
+  .ctx-arrow { transform: rotate(90deg); }
+}
 .c4-boundary rect { fill: none; stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 8 4; }
 .c4-boundary text { fill: var(--muted); font-size: 13px; font-weight: 600; }
 .c4-rel text { fill: var(--text); font-size: 11.5px; paint-order: stroke; stroke: var(--bg); stroke-width: 4px; stroke-linejoin: round; }
