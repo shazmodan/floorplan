@@ -136,6 +136,7 @@ let buildModel (log: string -> unit) (store: Caching.Store) (catalogs: string li
             TypeDependencies = structure.TypeDependencies
             EntryPoints = entries
             Traces = traces
+            Purity = effects.Purity
             ExitPoints = effects.ExitPoints
             Layout = layout
             Presentation = presentation

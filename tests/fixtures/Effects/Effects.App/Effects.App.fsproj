@@ -13,6 +13,7 @@
     <Compile Include="HigherOrder.fs" />
     <Compile Include="Payloads.fs" />
     <Compile Include="Hidden.fs" />
+    <Compile Include="Purity.fs" />
     <Compile Include="Program.fs" />
   </ItemGroup>
   <ItemGroup>
@@ -20,6 +21,7 @@
     <PackageReference Include="Npgsql" Version="8.0.5" />
     <PackageReference Include="Dapper" Version="2.1.35" />
     <PackageReference Include="Flurl.Http" Version="4.0.2" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="8.0.2" />
   </ItemGroup>
   <!-- The wrapper library is referenced as a built assembly, not as a project: it is a dependency, like a package,
        and not part of the solution under analysis. Built as in the CSharp fixture. -->

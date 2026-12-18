@@ -5,6 +5,7 @@
   <ItemGroup>
     <Compile Include="Input.fs" />
     <Compile Include="Attribution.fs" />
+    <Compile Include="Purity.fs" />
     <Compile Include="Values.fs" />
     <Compile Include="Summaries.fs" />
     <Compile Include="Wcf.fs" />

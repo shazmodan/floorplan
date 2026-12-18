@@ -123,7 +123,7 @@ let tests =
 
               for broken in
                   [ json.Replace("\"language\": \"csharp\"", "\"language\": \"cobol\"")
-                    json.Replace($"\"schemaVersion\": {AnalysisModel.CurrentSchemaVersion}", "\"schemaVersion\": 6")
+                    json.Replace($"\"schemaVersion\": {AnalysisModel.CurrentSchemaVersion}", $"\"schemaVersion\": {AnalysisModel.CurrentSchemaVersion + 1}")
                     json.Replace("\"units\": [", "\"units\": 7, \"was\": [") ] do
                   Expect.notEqual broken json "changed"
                   Expect.isNonEmpty (schemaErrors broken) "the schema refuses a bad value"
