@@ -1,0 +1,1129 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Floorplan analysis model, schema version 5",
+  "$ref": "#/$defs/AnalysisModel",
+  "$defs": {
+    "AnalysisModel": {
+      "type": "object",
+      "properties": {
+        "schemaVersion": {
+          "type": "integer",
+          "const": 5
+        },
+        "toolVersion": {
+          "type": "string"
+        },
+        "generatedAt": {
+          "type": "string"
+        },
+        "solution": {
+          "$ref": "#/$defs/SolutionInfo"
+        },
+        "projects": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Project"
+          }
+        },
+        "units": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CodeUnit"
+          }
+        },
+        "dependencies": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Dependency"
+          }
+        },
+        "typeDependencies": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/TypeDependency"
+          }
+        },
+        "entryPoints": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/EntryPoint"
+          }
+        },
+        "exitPoints": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ExitPoint"
+          }
+        },
+        "traces": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Trace"
+          }
+        },
+        "layout": {
+          "$ref": "#/$defs/Layout"
+        },
+        "presentation": {
+          "$ref": "#/$defs/Presentation"
+        },
+        "architecture": {
+          "$ref": "#/$defs/C4Model"
+        },
+        "diagnostics": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Diagnostic"
+          }
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "toolVersion",
+        "generatedAt",
+        "solution",
+        "projects",
+        "units",
+        "dependencies",
+        "typeDependencies",
+        "entryPoints",
+        "exitPoints",
+        "traces",
+        "layout",
+        "presentation",
+        "architecture",
+        "diagnostics"
+      ]
+    },
+    "C4Element": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/C4Kind"
+        },
+        "name": {
+          "type": "string"
+        },
+        "technology": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "description": {
+          "type": "string"
+        },
+        "parent": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "sources": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "name",
+        "description",
+        "tags",
+        "sources"
+      ]
+    },
+    "C4Kind": {
+      "enum": [
+        "person",
+        "software-system",
+        "external-system",
+        "container",
+        "component",
+        "code"
+      ]
+    },
+    "C4Level": {
+      "enum": [
+        "context",
+        "containers",
+        "components",
+        "code"
+      ]
+    },
+    "C4Model": {
+      "type": "object",
+      "properties": {
+        "elements": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/C4Element"
+          }
+        },
+        "relationships": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/C4Relationship"
+          }
+        },
+        "views": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/C4View"
+          }
+        }
+      },
+      "required": [
+        "elements",
+        "relationships",
+        "views"
+      ]
+    },
+    "C4Relationship": {
+      "type": "object",
+      "properties": {
+        "from": {
+          "type": "string"
+        },
+        "to": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "technology": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "sources": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "from",
+        "to",
+        "description",
+        "sources"
+      ]
+    },
+    "C4View": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "level": {
+          "$ref": "#/$defs/C4Level"
+        },
+        "scope": {
+          "type": "string"
+        },
+        "elements": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "relationships": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/C4Relationship"
+          }
+        },
+        "layout": {
+          "$ref": "#/$defs/GraphLayout"
+        }
+      },
+      "required": [
+        "id",
+        "level",
+        "scope",
+        "elements",
+        "relationships",
+        "layout"
+      ]
+    },
+    "CodeUnit": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "projectId": {
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/UnitKind"
+        },
+        "name": {
+          "type": "string"
+        },
+        "displayName": {
+          "type": "string"
+        },
+        "parent": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "location": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Location"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "types": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "aliases": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/TypeAlias"
+          }
+        }
+      },
+      "required": [
+        "id",
+        "projectId",
+        "kind",
+        "name",
+        "displayName",
+        "types",
+        "aliases"
+      ]
+    },
+    "Completeness": {
+      "enum": [
+        "complete",
+        "partial",
+        "unresolved"
+      ]
+    },
+    "Confidence": {
+      "enum": [
+        "high",
+        "medium",
+        "low"
+      ]
+    },
+    "Dependency": {
+      "type": "object",
+      "properties": {
+        "fromUnit": {
+          "type": "string"
+        },
+        "toUnit": {
+          "type": "string"
+        },
+        "weight": {
+          "type": "integer"
+        },
+        "crossProject": {
+          "type": "boolean"
+        },
+        "sampleLocations": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Location"
+          }
+        }
+      },
+      "required": [
+        "fromUnit",
+        "toUnit",
+        "weight",
+        "crossProject",
+        "sampleLocations"
+      ]
+    },
+    "Diagnostic": {
+      "type": "object",
+      "properties": {
+        "severity": {
+          "$ref": "#/$defs/DiagnosticSeverity"
+        },
+        "code": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string"
+        },
+        "projectId": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "location": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Location"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "severity",
+        "code",
+        "message"
+      ]
+    },
+    "DiagnosticSeverity": {
+      "enum": [
+        "info",
+        "warning",
+        "error"
+      ]
+    },
+    "EdgeLayout": {
+      "type": "object",
+      "properties": {
+        "from": {
+          "type": "string"
+        },
+        "to": {
+          "type": "string"
+        },
+        "points": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Point"
+          }
+        }
+      },
+      "required": [
+        "from",
+        "to",
+        "points"
+      ]
+    },
+    "EffectCategory": {
+      "enum": [
+        "http-in",
+        "http-out",
+        "network",
+        "database",
+        "filesystem-read",
+        "filesystem-write",
+        "process",
+        "native",
+        "environment",
+        "nondeterminism",
+        "background"
+      ]
+    },
+    "EntryPoint": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "applicationId": {
+          "type": "string"
+        },
+        "handlerUnit": {
+          "type": "string"
+        },
+        "handlerMember": {
+          "type": "string"
+        },
+        "location": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Location"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "category": {
+          "$ref": "#/$defs/EffectCategory"
+        },
+        "registeredThrough": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "predicates": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Predicate"
+          }
+        },
+        "httpMethod": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "route": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "completeness": {
+          "$ref": "#/$defs/Completeness"
+        },
+        "forms": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RouteForm"
+          }
+        },
+        "before": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "evidence": {
+          "$ref": "#/$defs/Evidence"
+        }
+      },
+      "required": [
+        "id",
+        "applicationId",
+        "handlerUnit",
+        "handlerMember",
+        "category",
+        "predicates",
+        "completeness",
+        "forms",
+        "before",
+        "evidence"
+      ]
+    },
+    "Evidence": {
+      "type": "object",
+      "properties": {
+        "steps": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/EvidenceStep"
+          }
+        }
+      },
+      "required": [
+        "steps"
+      ]
+    },
+    "EvidenceStep": {
+      "type": "object",
+      "properties": {
+        "description": {
+          "type": "string"
+        },
+        "member": {
+          "type": "string"
+        },
+        "assembly": {
+          "type": "string"
+        },
+        "location": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Location"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "description",
+        "member",
+        "assembly"
+      ]
+    },
+    "ExitPoint": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "category": {
+          "$ref": "#/$defs/EffectCategory"
+        },
+        "unit": {
+          "type": "string"
+        },
+        "member": {
+          "type": "string"
+        },
+        "location": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Location"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "ruleId": {
+          "type": "string"
+        },
+        "primitive": {
+          "type": "string"
+        },
+        "payload": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Payload"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "viaAssembly": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "context": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "connection": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "confidence": {
+          "$ref": "#/$defs/Confidence"
+        },
+        "evidence": {
+          "$ref": "#/$defs/Evidence"
+        }
+      },
+      "required": [
+        "id",
+        "category",
+        "unit",
+        "member",
+        "ruleId",
+        "primitive",
+        "confidence",
+        "evidence"
+      ]
+    },
+    "GraphLayout": {
+      "type": "object",
+      "properties": {
+        "width": {
+          "type": "number"
+        },
+        "height": {
+          "type": "number"
+        },
+        "nodes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/NodeLayout"
+          }
+        },
+        "edges": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/EdgeLayout"
+          }
+        }
+      },
+      "required": [
+        "width",
+        "height",
+        "nodes",
+        "edges"
+      ]
+    },
+    "Language": {
+      "enum": [
+        "fsharp",
+        "csharp",
+        "other"
+      ]
+    },
+    "Layout": {
+      "type": "object",
+      "properties": {
+        "projectGraph": {
+          "$ref": "#/$defs/GraphLayout"
+        },
+        "unitGraph": {
+          "$ref": "#/$defs/GraphLayout"
+        },
+        "projectBoxes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/NodeLayout"
+          }
+        },
+        "projectEdges": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/EdgeLayout"
+          }
+        },
+        "detachedBoxes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/NodeLayout"
+          }
+        },
+        "flowGraph": {
+          "$ref": "#/$defs/GraphLayout"
+        }
+      },
+      "required": [
+        "projectGraph",
+        "unitGraph",
+        "projectBoxes",
+        "projectEdges",
+        "detachedBoxes",
+        "flowGraph"
+      ]
+    },
+    "Location": {
+      "type": "object",
+      "properties": {
+        "file": {
+          "type": "string"
+        },
+        "startLine": {
+          "type": "integer"
+        },
+        "startColumn": {
+          "type": "integer"
+        },
+        "endLine": {
+          "type": "integer"
+        },
+        "endColumn": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "file",
+        "startLine",
+        "startColumn",
+        "endLine",
+        "endColumn"
+      ]
+    },
+    "NodeLayout": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "x": {
+          "type": "number"
+        },
+        "y": {
+          "type": "number"
+        },
+        "width": {
+          "type": "number"
+        },
+        "height": {
+          "type": "number"
+        },
+        "layer": {
+          "type": "integer"
+        },
+        "members": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "id",
+        "x",
+        "y",
+        "width",
+        "height",
+        "layer",
+        "members"
+      ]
+    },
+    "Payload": {
+      "type": "object",
+      "properties": {
+        "role": {
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/PayloadKind"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "role",
+        "kind"
+      ]
+    },
+    "PayloadKind": {
+      "enum": [
+        "literal",
+        "template",
+        "dynamic"
+      ]
+    },
+    "Point": {
+      "type": "object",
+      "properties": {
+        "x": {
+          "type": "number"
+        },
+        "y": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "x",
+        "y"
+      ]
+    },
+    "Predicate": {
+      "type": "object",
+      "properties": {
+        "part": {
+          "$ref": "#/$defs/RequestPart"
+        },
+        "operator": {
+          "$ref": "#/$defs/PredicateOperator"
+        },
+        "index": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "value": {
+          "type": "string"
+        },
+        "location": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Location"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "part",
+        "operator",
+        "value"
+      ]
+    },
+    "PredicateOperator": {
+      "enum": [
+        "equals",
+        "starts-with",
+        "ends-with",
+        "contains",
+        "matches",
+        "parameter",
+        "not-equals"
+      ]
+    },
+    "Presentation": {
+      "type": "object",
+      "properties": {
+        "hiddenCategories": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/EffectCategory"
+          }
+        },
+        "hiddenConfidence": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Confidence"
+          }
+        },
+        "sourceUrl": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "hiddenCategories",
+        "hiddenConfidence"
+      ]
+    },
+    "Project": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "language": {
+          "$ref": "#/$defs/Language"
+        },
+        "supportLevel": {
+          "$ref": "#/$defs/SupportLevel"
+        },
+        "targetFramework": {
+          "type": "string"
+        },
+        "isApplication": {
+          "type": "boolean"
+        },
+        "isTestProject": {
+          "type": "boolean"
+        },
+        "catalogUsed": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "catalogFallback": {
+          "type": "boolean"
+        },
+        "projectReferences": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "path",
+        "language",
+        "supportLevel",
+        "targetFramework",
+        "isApplication",
+        "isTestProject",
+        "catalogFallback",
+        "projectReferences"
+      ]
+    },
+    "RequestPart": {
+      "enum": [
+        "method",
+        "path",
+        "path-segment",
+        "segment-count",
+        "host",
+        "query",
+        "header",
+        "body"
+      ]
+    },
+    "RouteForm": {
+      "enum": [
+        "control-flow",
+        "table-lookup",
+        "platform-routing"
+      ]
+    },
+    "SolutionInfo": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "path"
+      ]
+    },
+    "SupportLevel": {
+      "enum": [
+        "full",
+        "limited"
+      ]
+    },
+    "Trace": {
+      "type": "object",
+      "properties": {
+        "entryPointId": {
+          "type": "string"
+        },
+        "exitPointIds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "entryPointId",
+        "exitPointIds"
+      ]
+    },
+    "TypeAlias": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "name"
+      ]
+    },
+    "TypeDependency": {
+      "type": "object",
+      "properties": {
+        "fromUnit": {
+          "type": "string"
+        },
+        "fromType": {
+          "type": "string"
+        },
+        "toUnit": {
+          "type": "string"
+        },
+        "toType": {
+          "type": "string"
+        },
+        "weight": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "fromUnit",
+        "fromType",
+        "toUnit",
+        "toType",
+        "weight"
+      ]
+    },
+    "UnitKind": {
+      "enum": [
+        "module",
+        "namespace",
+        "type",
+        "folder",
+        "project"
+      ]
+    }
+  }
+}

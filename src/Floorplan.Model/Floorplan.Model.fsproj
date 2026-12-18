@@ -6,6 +6,7 @@
     <Compile Include="Model.fs" />
     <Compile Include="ConnectionString.fs" />
     <Compile Include="Json.fs" />
+    <Compile Include="Schema.fs" />
     <Compile Include="Caching.fs" />
     <Compile Include="Progress.fs" />
   </ItemGroup>
