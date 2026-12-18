@@ -28,6 +28,7 @@ Done on the branch (self-check below): B.1–B.5 implemented, ADR-003 written, R
 - A review: `SiteChecks.noBrowser` fails browser tests only when `CI` is set (GitHub Actions sets it); revisit if another CI system is used.
 - A review: the console/CSP browser check covers only the routes the tests visit; add a route to the hostile-name test when a view is added.
 - B review: `src/Floorplan.Model/Model.fs` holds one Latin-1 byte (0xB7, "·") in the C4Element Technology comment, already there on main; convert the file to UTF-8 separately.
+- B: the browser harness now ignores Chromium's own sourceless "Unchecked runtime.lastError: The browser is shutting down." console line (tested by `the browser's own shutdown line is not the page's`). The Windows CI browser tests also flaked twice (main after A: no console read; B: a page not finished in 30 s) and passed on rerun; if it recurs, raise the harness timeouts or give Windows its own budget.
 - B review: `render` reads models of schema 5 only; when the schema gets a new major, decide whether to read the previous one (migration).
 
 ## Notes for the next session
