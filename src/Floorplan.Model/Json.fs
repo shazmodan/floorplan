@@ -76,7 +76,9 @@ type private ListConverter<'T>() =
     inherit JsonConverter<'T list>()
 
     override _.Read(reader, _, options) =
-        JsonSerializer.Deserialize<'T[]>(&reader, options) |> List.ofArray
+        match JsonSerializer.Deserialize<'T[]>(&reader, options) with
+        | null -> raise (JsonException "A list must be an array, not null.")
+        | items -> List.ofArray items
 
     override _.Write(writer, value, options) =
         JsonSerializer.Serialize(writer, List.toArray value, options)
@@ -112,6 +114,52 @@ let serialize (indented: bool) (model: AnalysisModel) =
 let deserialize (json: string) : AnalysisModel =
     JsonSerializer.Deserialize<AnalysisModel>(json, indentedOptions)
 
+/// The path of the first null in a field that is not an option ("units", "solution.name", "diagnostics[0]"): what
+/// a missing property or a JSON null leaves in a record that System.Text.Json built.
+let private firstNull (value: obj) : string option =
+    let readers = Collections.Generic.Dictionary<Type, (string * Type)[] * (obj -> obj[])>()
+
+    let isOption (t: Type) =
+        t.IsGenericType && t.GetGenericTypeDefinition() = typedefof<option<_>>
+
+    let isList (t: Type) =
+        t.IsGenericType && t.GetGenericTypeDefinition() = typedefof<list<_>>
+
+    let rec check (path: string) (t: Type) (v: obj) : string option =
+        if isOption t then
+            if isNull v then None
+            else check path (t.GetGenericArguments()[0]) (t.GetProperty("Value").GetValue v)
+        elif isNull v then Some path
+        elif isList t then
+            let item = t.GetGenericArguments()[0]
+
+            (v :?> Collections.IEnumerable)
+            |> Seq.cast<obj>
+            |> Seq.mapi (fun i x -> i, x)
+            |> Seq.tryPick (fun (i, x) -> check $"{path}[{i}]" item x)
+        elif FSharpType.IsRecord(t, true) then
+            let fields, read =
+                match readers.TryGetValue t with
+                | true, r -> r
+                | _ ->
+                    let r =
+                        FSharpType.GetRecordFields(t, true) |> Array.map (fun f -> JsonNamingPolicy.CamelCase.ConvertName f.Name, f.PropertyType),
+                        FSharpValue.PreComputeRecordReader(t, true)
+
+                    readers[t] <- r
+                    r
+
+            let values = read v
+            let prefix = if path = "" then "" else path + "."
+
+            fields
+            |> Array.mapi (fun i f -> i, f)
+            |> Array.tryPick (fun (i, (name, ft)) -> check (prefix + name) ft values[i])
+        else
+            None
+
+    check "" (value.GetType()) value
+
 /// A model file read by `render` (and later `diff`), whose content is untrusted: its schema version is checked first,
 /// so a model of another major is refused with a message rather than misread. Never throws for bad input.
 let tryDeserialize (json: string) : Result<AnalysisModel, string> =
@@ -144,11 +192,15 @@ let tryDeserialize (json: string) : Result<AnalysisModel, string> =
         try
             match JsonSerializer.Deserialize<AnalysisModel>(json, indentedOptions) with
             | m when obj.ReferenceEquals(m, null) -> Error "The file is not a Floorplan model."
-            | m -> Ok m
+            | m ->
+                match firstNull (box m) with
+                | Some path -> Error $"The file is not a Floorplan model of schema version {current}: {path} is missing or null."
+                | None -> Ok m
         with
         | :? JsonException
         | :? InvalidOperationException
-        | :? NotSupportedException as e ->
+        | :? NotSupportedException
+        | :? ArgumentException as e ->
             Error $"The file is not a Floorplan model of schema version {current}: {e.Message}"
 
 /// Any other document of the model's types (the landscape), spelled as the model is.

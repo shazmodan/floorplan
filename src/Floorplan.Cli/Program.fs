@@ -114,16 +114,13 @@ let main argv =
         else
             match results.TryGetResult Analyze, results.TryGetResult Render with
             | None, Some args ->
-                match toRenderOptions args with
-                | Error message -> usageError message
-                | Ok options ->
-                    match Pipeline.render options with
-                    | Ok written ->
-                        printfn "%s" written
-                        0
-                    | Error message ->
-                        eprintfn "error: %s" message
-                        2
+                match Pipeline.render (toRenderOptions args) with
+                | Ok written ->
+                    printfn "%s" written
+                    0
+                | Error message ->
+                    eprintfn "error: %s" message
+                    2
             | None, None when results.Contains Schema ->
                 printf "%s" (Floorplan.Model.Schema.generate ())
                 0
@@ -135,5 +132,9 @@ let main argv =
                     | None -> analyze options
                 | Error message -> usageError message
             | None, None -> usageError (parser.PrintUsage())
-    with :? ArguParseException as e ->
-        usageError e.Message
+    with
+    | :? ArguParseException as e -> usageError e.Message
+    // 00 section 10: an exception is a bug, caught once here, reported in one line, exit code 2.
+    | e ->
+        eprintfn "error: %s" e.Message
+        2

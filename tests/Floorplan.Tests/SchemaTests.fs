@@ -80,6 +80,21 @@ let tests =
               match Json.tryDeserialize (withVersion (string AnalysisModel.CurrentSchemaVersion) |> fun j -> j.Replace("\"units\":[]", "\"units\":7")) with
               | Ok _ -> failtest "a model with a bad field was read"
               | Error e -> Expect.stringContains e "not a Floorplan model" "a bad field"
+
+              let valid = withVersion (string AnalysisModel.CurrentSchemaVersion)
+
+              for broken, says in
+                  [ valid.Replace("\"units\":[]", "\"units\":null"), "units"
+                    valid.Replace("\"units\":[],", ""), "units"
+                    valid.Replace("\"toolVersion\":\"t\"", "\"toolVersion\":null"), "toolVersion"
+                    valid.Replace("\"solution\":{\"name\":\"A\",", "\"solution\":{\"name\":null,"), "solution.name"
+                    valid.Replace("\"presentation\":{", "\"presentation\":null,\"was\":{"), "presentation"
+                    valid.Replace("\"diagnostics\":[]", "\"diagnostics\":[null]"), "diagnostics[0]" ] do
+                  Expect.notEqual broken valid $"changed for {says}"
+
+                  match Json.tryDeserialize broken with
+                  | Ok _ -> failtest $"a model with a null {says} was read"
+                  | Error e -> Expect.stringContains e says $"names {says}"
           }
 
           test "the committed schema is the generated one" {

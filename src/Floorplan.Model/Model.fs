@@ -300,13 +300,14 @@ type Presentation =
 
 /// The prefix of source links (`render --source-url`, plan section 5).
 module SourceUrl =
-    /// The URL when it is absolute, https: and carries no credentials.
+    /// The URL when it is absolute, https:, and carries no credentials, query or fragment (the viewer appends the
+    /// file's path and a line anchor to it).
     let validate (url: string) : Result<string, string> =
         match System.Uri.TryCreate(url, System.UriKind.Absolute) with
-        | true, uri when uri.Scheme = System.Uri.UriSchemeHttps && uri.UserInfo = "" && uri.Host <> "" -> Ok url
+        | true, uri when uri.Scheme = System.Uri.UriSchemeHttps && uri.UserInfo = "" && uri.Host <> "" && uri.Query = "" && uri.Fragment = "" && not (url.Contains '?') && not (url.Contains '#') -> Ok url
         | _ ->
             Error
-                "--source-url takes an absolute https: URL without credentials, the solution's folder at a commit, such as https://github.com/<owner>/<repo>/blob/<commit>/."
+                "--source-url takes an absolute https: URL without credentials, query or fragment, the solution's folder at a commit, such as https://github.com/<owner>/<repo>/blob/<commit>/."
 
 /// What a C4 element is (https://c4model.com): the four levels' kinds, and the people and systems around them.
 [<RequireQualifiedAccess>]

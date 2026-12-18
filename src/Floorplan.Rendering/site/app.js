@@ -94,7 +94,10 @@
     var prefix = D.presentation && D.presentation.sourceUrl;
     if (typeof prefix !== "string" || !prefix || !l || typeof l.file !== "string" || !SOURCE_ROOT) return null;
     var file = l.file.replace(/\\/g, "/");
-    if (file.slice(0, SOURCE_ROOT.length).toLowerCase() !== SOURCE_ROOT.toLowerCase()) return null;
+    // Windows paths (a drive letter, or a UNC share) ignore case; others do not.
+    var start = file.slice(0, SOURCE_ROOT.length);
+    var windows = /^([A-Za-z]:\/|\/\/)/.test(SOURCE_ROOT);
+    if (windows ? start.toLowerCase() !== SOURCE_ROOT.toLowerCase() : start !== SOURCE_ROOT) return null;
     var parts = file.slice(SOURCE_ROOT.length).split("/");
     if (parts.some(function (s) { return s === "" || s === "." || s === ".."; })) return null;
     var line = Math.floor(Number(l.startLine));

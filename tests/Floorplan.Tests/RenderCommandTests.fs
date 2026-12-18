@@ -39,22 +39,18 @@ let tests =
     testList
         "Render command"
         [ test "parses render <model.json> -o <dir> --single-file --source-url" {
-              match parseRender [ "render"; "m.json"; "-o"; "site"; "--single-file"; "--source-url"; source ] with
-              | Error e -> failtest e
-              | Ok o ->
-                  Expect.equal o.Model "m.json" "model"
-                  Expect.equal o.Output "site" "output"
-                  Expect.isTrue o.SingleFile "single file"
-                  Expect.equal o.SourceUrl (Some source) "source url"
+              let o = parseRender [ "render"; "m.json"; "-o"; "site"; "--single-file"; "--source-url"; source ]
+              Expect.equal o.Model "m.json" "model"
+              Expect.equal o.Output "site" "output"
+              Expect.isTrue o.SingleFile "single file"
+              Expect.equal o.SourceUrl (Some source) "source url"
 
-              match parseRender [ "render"; "m.json" ] with
-              | Error e -> failtest e
-              | Ok o ->
-                  Expect.equal o.Output "floorplan-out" "default output"
-                  Expect.equal o.SourceUrl None "no source url"
+              let o = parseRender [ "render"; "m.json" ]
+              Expect.equal o.Output "floorplan-out" "default output"
+              Expect.equal o.SourceUrl None "no source url"
           }
 
-          test "--source-url takes only an absolute https: URL without credentials" {
+          test "--source-url takes only an absolute https: URL without credentials, query or fragment" {
               for good in [ source; "https://example.test"; "HTTPS://example.test/x/" ] do
                   Expect.isOk (SourceUrl.validate good) good
 
@@ -66,12 +62,29 @@ let tests =
                     "//example.test/"
                     "example.test/blob"
                     "https://user:secret@example.test/"
+                    "https://example.test/blob/?ref=main"
+                    "https://example.test/blob/#top"
+                    "https://example.test/blob/?"
                     "" ] do
                   match SourceUrl.validate bad with
                   | Ok _ -> failtest $"{bad} was accepted"
                   | Error e -> Expect.stringContains e "https" bad
 
-              Expect.isError (parseRender [ "render"; "m.json"; "--source-url"; "http://example.test/" ]) "refused by the CLI"
+              let model = writeModel (Json.serialize true (RenderingTests.shopModel.Force()))
+              let out = tempDir ()
+              let code = Program.main [| "render"; model; "-o"; out; "--source-url"; "http://example.test/" |]
+              Expect.equal code 2 "refused by the CLI with exit code 2"
+              Expect.isEmpty (Directory.GetFileSystemEntries out) "nothing written"
+          }
+
+          test "the CLI refuses a model with a missing or null field with exit code 2 and writes nothing" {
+              let json = Json.serialize false (RenderingTests.shopModel.Force())
+
+              for broken in [ json.Replace("\"units\":[", "\"units\":null,\"was\":["); json.Replace("\"presentation\":{", "\"presentation\":null,\"was\":{") ] do
+                  Expect.notEqual broken json "changed"
+                  let out = tempDir ()
+                  Expect.equal (Program.main [| "render"; writeModel broken; "-o"; out |]) 2 "exit code 2"
+                  Expect.isEmpty (Directory.GetFileSystemEntries out) "nothing written"
           }
 
           test "--restore is accepted by analyze" {

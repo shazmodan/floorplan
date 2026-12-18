@@ -27,6 +27,8 @@ Done on the branch (self-check below): B.1–B.5 implemented, ADR-003 written, R
 - License: left to the owner (TODO.md).
 - A review: `SiteChecks.noBrowser` fails browser tests only when `CI` is set (GitHub Actions sets it); revisit if another CI system is used.
 - A review: the console/CSP browser check covers only the routes the tests visit; add a route to the hostile-name test when a view is added.
+- B review: `src/Floorplan.Model/Model.fs` holds one Latin-1 byte (0xB7, "·") in the C4Element Technology comment, already there on main; convert the file to UTF-8 separately.
+- B review: `render` reads models of schema 5 only; when the schema gets a new major, decide whether to read the previous one (migration).
 
 ## Notes for the next session
 - Tests: `dotnet build Floorplan.slnx -c Release` then `dotnet run --project tests/Floorplan.Tests -c Release --no-build -- --summary` (Expecto).

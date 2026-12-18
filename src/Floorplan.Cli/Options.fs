@@ -178,14 +178,9 @@ type RenderOptions =
       SingleFile: bool
       SourceUrl: string option }
 
-let toRenderOptions (args: ParseResults<RenderArgs>) : Result<RenderOptions, string> =
-    let url = args.TryGetResult Source_Url
-
-    match url |> Option.map SourceUrl.validate with
-    | Some(Error e) -> Error e
-    | _ ->
-        Ok
-            { Model = args.GetResult Model
-              Output = args.GetResult(Output, defaultValue = "floorplan-out")
-              SingleFile = args.Contains Single_File
-              SourceUrl = url }
+/// The render options as given; `Pipeline.render` validates them (the source URL with SourceUrl.validate).
+let toRenderOptions (args: ParseResults<RenderArgs>) : RenderOptions =
+    { Model = args.GetResult Model
+      Output = args.GetResult(Output, defaultValue = "floorplan-out")
+      SingleFile = args.Contains Single_File
+      SourceUrl = args.TryGetResult Source_Url }
