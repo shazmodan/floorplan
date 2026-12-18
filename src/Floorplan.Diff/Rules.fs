@@ -301,7 +301,7 @@ module Rules =
         // A detector is a short lower-case name (docs/entry-points.md); anything else in a hand-written model is not
         // repeated in the report.
         let detectorName (d: string) =
-            if System.Text.RegularExpressions.Regex.IsMatch(d, "^[a-z][a-z0-9-]{0,39}$") then d else "unknown"
+            if System.Text.RegularExpressions.Regex.IsMatch(d, "^[a-z][a-z0-9-]{0,39}\\z") then d else "unknown"
 
         let oldEntries = oldModel.EntryPoints |> List.map (fun e -> entryKey e, e) |> Map.ofList
         let newEntries = newModel.EntryPoints |> List.map (fun e -> entryKey e, e) |> Map.ofList

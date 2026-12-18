@@ -1,8 +1,8 @@
 # Progress — floorplan
 
 ## Current
-Milestone: E — Entry points (§10)
-Status: implemented on `feature/entry-point-detectors`; checks and review in progress
+Milestone: M7 — Gate integration (in agent-gates)
+Status: waits for plan 01 and plan 05; nothing left to do in this repository for plan 03
 
 ## Milestones (plan 03 folded in by ADR-001)
 - [x] M0 — Adopt plan 03 (merged 2026-12-18): docs/plan.md, workflow copy, CLAUDE.md, PROGRESS.md, DECISIONS.md (ADR-001)
@@ -10,7 +10,7 @@ Status: implemented on `feature/entry-point-detectors`; checks and review in pro
 - [x] B — Model and CLI (merged 2026-12-18; ADR-003): unknown schema major → readable error; `floorplan schema` + `schemas/floorplan-model.schema.json`; `floorplan render <model.json> -o <dir> [--source-url https://…]`; `--restore`; round-trip property test (≥200 cases)
 - [x] C — Purity (§6) (merged 2026-12-18; ADR-004): per-module `purity` (pure / logging-only / effectful / unknown) and effects `direct`/`via` in the model; viewer colours with a legend that does not rely on colour alone
 - [x] D — Diff and layer rules (§11, merged 2026-12-18; ADR-005; tag v0.3.0 is the owner's): `floorplan.json` (layers, pure, catalog extensions; strict parsing); `Floorplan.Diff` FP001–FP003, FP010–FP013, FP030; `floorplan diff --format text|json|sarif`; golden tests per rule; SARIF 2.1.0 schema validation
-- [ ] E — Entry points (§10): `detector` and `confidence` fields; FP020/FP021; `docs/entry-points.md`
+- [x] E — Entry points (§10, merged 2026-12-18; ADR-006; tag v0.4.0 is the owner's): `detector` and `confidence` fields; FP020/FP021; `docs/entry-points.md`
 - [ ] M7 — Gate integration (in agent-gates; waits for plan 01 and plan 05)
 
 ## Follow-ups (non-blocking review findings, ideas)
@@ -23,6 +23,7 @@ Status: implemented on `feature/entry-point-detectors`; checks and review in pro
 - D: tag `v0.3.0` is left to the owner (00 §6: tags after the milestone's merge).
 - D: SARIF paths are relative to the solution's folder; plan 05's `floorplan-diff` step must prefix them when the solution is not at the repository root, and should pass `--config` explicitly.
 - D review (accepted, ADR-005): catalog paths in floorplan.json are checked as written, not through symbolic links; `diff` trusts the model's solution path to find floorplan.json; no size limit on models.
+- E: schema is now 7 (entry point detector and confidence), so models written before E must be analyzed again; diff fingerprints of every rule changed once (length-prefixed keys).
 - C: schema is now 6 (purity); `render` reads 6 only, so models written before C must be analyzed again.
 - C review: member facts are keyed by display name, as traces are, so overloads of one method share facts (their calls and log calls are merged). Correctness, not safety; revisit if purity of overloads diverges in practice.
 - B review: `render` reads models of schema 5 only; when the schema gets a new major, decide whether to read the previous one (migration).

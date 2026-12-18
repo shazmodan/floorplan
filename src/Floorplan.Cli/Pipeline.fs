@@ -283,7 +283,8 @@ let render (options: RenderOptions) : Result<string, string> =
     | Error e -> Error e
     | Ok(url, text) ->
         match Json.tryDeserialize text with
-        | Error e -> Error $"{options.Model}: {e}"
+        // The error can quote the file: no control characters from it reach the terminal.
+        | Error e -> Error $"{options.Model}: {Floorplan.Diff.Report.safe e}"
         | Ok model ->
             let model = { model with Presentation = { model.Presentation with SourceUrl = url } }
             let target = { Path = options.Output; SingleFile = options.SingleFile }
@@ -300,7 +301,7 @@ let diff (options: DiffOptions) : Result<string * bool * string option, string> 
         try
             match Json.tryDeserialize (File.ReadAllText path) with
             | Ok m -> Ok m
-            | Error e -> Error $"{path}: {e}"
+            | Error e -> Error $"{path}: {Floorplan.Diff.Report.safe e}"
         with e ->
             Error $"Could not read {path}: {e.Message}"
 

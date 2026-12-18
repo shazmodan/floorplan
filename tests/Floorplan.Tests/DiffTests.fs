@@ -474,7 +474,30 @@ let cliTests =
     testSequenced
     <| testList
         "floorplan diff"
-        [ test "an effect added to a module listed in pure is FP013, exit code 1" {
+        [ test "text of a malformed model is escaped in the error of diff and render" {
+              let dir = tempDir ()
+              let file = Path.Combine(dir, "hostile.json")
+              let json = Json.serialize false { base' with EntryPoints = [ entry "/orders" "Shop.Application.Checkout" 3 ] }
+              let good = "\"confidence\":\"high\""
+              Expect.stringContains json good "the value to replace"
+              File.WriteAllText(file, json.Replace(good, "\"confidence\":\"x\\u001b[2J\\n::error::forged\""))
+
+              let options: Floorplan.Cli.Options.DiffOptions =
+                  { Old = file; New = file; Format = Floorplan.Cli.Options.DiffFormat.Text; Config = None; Output = None }
+
+              let render: Floorplan.Cli.Options.RenderOptions =
+                  { Model = file; Output = Path.Combine(dir, "site"); SingleFile = false; SourceUrl = None }
+
+              let errors =
+                  [ "diff", (match Floorplan.Cli.Pipeline.diff options with Error e -> e | Ok _ -> failtest "diff accepted it")
+                    "render", (match Floorplan.Cli.Pipeline.render render with Error e -> e | Ok _ -> failtest "render accepted it") ]
+
+              for command, e in errors do
+                  Expect.stringContains e "forged" $"{command}: names the value"
+                  Expect.isFalse (e |> Seq.exists Char.IsControl) $"{command}: no control characters"
+          }
+
+          test "an effect added to a module listed in pure is FP013, exit code 1" {
               let dir = tempDir ()
               let write name (m: AnalysisModel) =
                   let p = Path.Combine(dir, name)
