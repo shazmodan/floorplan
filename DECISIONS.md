@@ -41,3 +41,18 @@ Lightweight ADRs, newest first. See docs/00-shared-workflow.md §9.
 **Consequences.** Floorplan reaches plan 03's v0.3 "diff + layer rules" (needed by the gate runner) without rewriting a working product. The model keeps its own categories, so plan 05's integration consumes Floorplan's categories and not the plan's kind list.
 
 **Deviation from plan:** yes (§4 solution parsing, §6 schema version and effect kinds, §8 project layout, §12/M3 node tests, 00 §2 license/formatting).
+
+## ADR-002 — Viewer hardening: a hashed policy in single files, and the existing browser harness (2026-12-18)
+
+**Context.** Plan 03 §5 asks for the Content-Security-Policy `default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:` and for embedded model JSON that escapes `<`, `>`, `&`, U+2028 and U+2029. M3's acceptance asks for a Microsoft.Playwright test that a hostile module name renders as text with no dialog, and that the page loads from `file://` with no console errors. Floorplan also writes single files (`--single-file`, for a solution and for a landscape), whose scripts and style are inline. `'self'` does not allow inline scripts or styles, and `'unsafe-inline'` would allow injected ones too.
+
+**Decision.**
+- Pages whose scripts and style are files beside them (the folder site of a solution or of a landscape) carry the plan's policy exactly; `index.html` holds it.
+- A single file carries `default-src 'none'; script-src 'sha256-<data>' 'sha256-<app>'; style-src 'sha256-<css>'; img-src 'self' data:`: the same policy, with `'self'` replaced by the hashes of exactly its own inline scripts and style. The bodies are written with LF only, because a browser normalizes line endings before it hashes. The JSON blocks of a landscape file are `type="application/json"` and do not run, so the policy does not list them.
+- All embedded JSON goes through `WebsiteRenderer.escapeJson`. System.Text.Json's default encoder already escapes these characters, so this is a second layer that does not depend on serializer settings. The old landscape `Replace("<", "\u003c")` did nothing: in F#, `"\u003c"` is `<` itself.
+- The viewer sets inline styles through the CSSOM (`node.style.cssText`), which the policy allows. It refuses style attributes.
+- The browser tests use the existing Chromium harness (`tests/Floorplan.Tests/Browser.fs`), not Microsoft.Playwright, as ADR-001 foresaw. The harness now reads the page's console from `--enable-logging=stderr`, which includes CSP violations. It also reports whether the page finished: a dialog blocks headless `--dump-dom` until the harness kills it, so "finished" means "no dialog opened". A control test (`the browser harness sees a dialog and what a page logs`) shows that both signals work, so the hostile-name test cannot pass vacuously. The tests are skipped where no Chromium-based browser is installed, as the existing ones are.
+
+**Consequences.** Every page Floorplan writes has a policy that blocks injected script and style, including single files opened from `file://`. A test fails if an inline body changes without its hash, or if the viewer starts writing style attributes. No new test dependency.
+
+**Deviation from plan:** yes (§5 policy in single files; M3 Playwright → existing Chromium harness).
