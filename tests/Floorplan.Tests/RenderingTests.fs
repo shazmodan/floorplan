@@ -260,6 +260,36 @@ let tests =
                   Expect.stringContains unitPage.Dom "Effects.Purity.A</a>" "the unit it comes through, linked"
           }
 
+          test "hand-written purity values of any key or shape do not break the viewer" {
+              match Browser.find () with
+              | None -> SiteChecks.noBrowser ()
+              | Some browser ->
+                  let dir = tempDir ()
+                  let index = WebsiteRenderer.render (ExitPointTests.effectsModel.Force()) { Path = dir; SingleFile = false }
+                  let data = Path.Combine(dir, "data.js")
+                  let original = File.ReadAllText data
+                  let unitB = "{\"unit\":\"Effects.App:Effects.Purity.B\","
+                  Expect.stringContains original unitB "B's purity entry"
+
+                  let patched =
+                      original.Replace(
+                          unitB,
+                          "{\"unit\":\"constructor\"},{\"unit\":\"__proto__\",\"purity\":\"pure\",\"effects\":7},"
+                          + "{\"unit\":\"Effects.App:Effects.Purity.B\",\"purity\":\"effectful\",\"effects\":[{\"category\":\"__proto__\",\"direct\":false,\"via\":{}},null]},"
+                          + unitB
+                      )
+
+                  File.WriteAllText(data, patched)
+
+                  for hash in [ "#/units?project=Effects.App"; "#/unit/Effects.App%3AEffects.Purity.B" ] do
+                      let load = Browser.load browser index hash 30000
+                      Expect.isTrue load.Completed $"{hash}: finished"
+                      Expect.isEmpty load.Console $"{hash}: nothing logged: %A{load.Console}"
+
+                  let unitPage = Browser.load browser index "#/unit/Effects.App%3AEffects.Purity.B" 30000
+                  Expect.stringContains unitPage.Dom "Purity" "the purity section still renders"
+          }
+
           test "the JSON renderer writes the model, which reads back equal" {
               let dir = tempDir ()
               let file = Path.Combine(dir, "model.json")

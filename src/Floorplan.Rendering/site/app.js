@@ -153,7 +153,9 @@
   var entryById = by(D.entryPoints, "id");
   var traceByEntry = by(D.traces, "entryPointId");
   var unitsByProject = groupBy(D.units, "projectId");
-  var purityByUnit = by(D.purity || [], "unit");
+  // Keyed by model strings, so with no inherited keys ("constructor", "__proto__"), and entries of any shape.
+  var purityByUnit = Object.create(null);
+  (Array.isArray(D.purity) ? D.purity : []).forEach(function (x) { if (x && typeof x.unit === "string") purityByUnit[x.unit] = x; });
 
   // ---------- Purity ----------
   // Each purity has a glyph as well as a colour, so the graph does not rely on colour alone (plan section 12).
@@ -165,6 +167,8 @@
   };
   var PURITY_ORDER = ["pure", "logging-only", "unknown", "effectful"];
   function purityOf(id) { var p = purityByUnit[id]; return p ? known(PURITY, p.purity) : null; }
+  function effectsOf(id) { var p = purityByUnit[id]; return p && Array.isArray(p.effects) ? p.effects.filter(function (e) { return e && typeof e === "object"; }) : []; }
+  function categoryLabel(c) { return Object.prototype.hasOwnProperty.call(CATEGORY_LABEL, c) ? CATEGORY_LABEL[c] : String(c); }
   // A node drawn for several units (a cycle) shows the least pure of them.
   function worstPurity(ids) {
     return ids.map(purityOf).filter(Boolean).sort(function (a, b) { return PURITY_ORDER.indexOf(b) - PURITY_ORDER.indexOf(a); })[0] || null;
@@ -172,14 +176,15 @@
   function purityTag(p) { return el("span", { class: "tag purity-tag purity-" + p }, el("b", null, PURITY[p].glyph), " " + PURITY[p].label); }
   // A unit's purity and effects, each effect direct or with the unit it comes through.
   function purityBlock(id, heading) {
-    var p = purityOf(id), entry = purityByUnit[id];
+    var p = purityOf(id), effects = effectsOf(id);
     if (!p) return null;
     return [
       el(heading, null, "Purity"),
       el("p", null, purityTag(p), el("span", { class: "muted" }, " " + PURITY[p].note)),
-      entry.effects.length ? el("ul", { class: "plain" }, entry.effects.map(function (e) {
-        return el("li", null, el("span", { class: "tag" }, CATEGORY_LABEL[e.category] || e.category), " ",
-          e.direct ? el("span", { class: "muted" }, "direct") : [el("span", { class: "muted" }, "via "), unitLink(e.via)]);
+      p === "logging-only" && effects.length ? el("p", { class: "muted" }, "The effects below are what its log calls reach: the sinks the loggers are configured with.") : null,
+      effects.length ? el("ul", { class: "plain" }, effects.map(function (e) {
+        return el("li", null, el("span", { class: "tag" }, categoryLabel(e.category)), " ",
+          e.direct === true ? el("span", { class: "muted" }, "direct") : [el("span", { class: "muted" }, "via "), unitLink(String(e.via))]);
       })) : null
     ];
   }
@@ -1646,7 +1651,7 @@
       el("span", null, el("i", { class: "dep" }), "depends on"), el("span", null, el("i", { class: "dnt" }), "used by")));
     if (D.purity && D.purity.length) {
       var purityCount = {};
-      D.purity.forEach(function (x) { var k = known(PURITY, x.purity); purityCount[k] = (purityCount[k] || 0) + 1; });
+      D.purity.forEach(function (x) { var k = known(PURITY, x && x.purity); purityCount[k] = (purityCount[k] || 0) + 1; });
       host.appendChild(el("div", { class: "legend purity", role: "group", "aria-label": "Purity" },
         PURITY_ORDER.map(function (k) {
           return el("span", { class: "purity-" + k, title: PURITY[k].note }, el("b", null, PURITY[k].glyph), PURITY[k].label + " (" + (purityCount[k] || 0) + ")");

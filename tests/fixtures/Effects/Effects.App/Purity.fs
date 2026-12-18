@@ -38,3 +38,15 @@ module rec Cycle =
 
 module Printer =
     let show (x: int) = printfn "%d" x
+
+/// An interface call the call graph resolves to a pure implementation: followed, so not unknown.
+type IGreeter =
+    abstract Greet: string -> string
+
+type PlainGreeter() =
+    interface IGreeter with
+        member _.Greet name = "Hello " + name
+
+module G =
+    let greet (g: IGreeter) = g.Greet "you"
+    let run () = greet (PlainGreeter())

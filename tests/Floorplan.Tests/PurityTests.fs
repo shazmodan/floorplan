@@ -249,6 +249,10 @@ let fixtureTests =
 
           test "C is pure" { Expect.equal (fixture "C").Purity Purity.Pure "C" }
 
+          test "an interface call resolved to a pure implementation is followed, and pure" {
+              Expect.equal (fixture "G").Purity Purity.Pure "G"
+          }
+
           test "D calls an interface member only and is unknown" { Expect.equal (fixture "D").Purity Purity.Unknown "D" }
 
           test "E logs only" { Expect.equal (fixture "E").Purity Purity.LoggingOnly "E" }
