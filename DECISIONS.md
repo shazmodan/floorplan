@@ -1,0 +1,43 @@
+# Decisions — floorplan
+
+Lightweight ADRs, newest first. See docs/00-shared-workflow.md §9.
+
+## ADR-001 — Adopt the existing repository and fold plan 03 into it (2026-12-18)
+
+**Context.** Plan 03 (`docs/plan.md`) says: "if [the repo] already exists, continue in it … keep existing content, and fold this plan in through an ADR instead of overwriting". `floorplan` already exists, with about 380 commits on `main`, its own architecture (`src/Floorplan.*`), model, effects catalogs, entry/exit-point detection, a viewer and a C4 view. Its earlier plans are in `floorplan-implementation-plan.md` and `docs/*.md`.
+
+**Decision.** Keep the existing product and its design. Plan 03 counts as done where the existing code already meets the *intent* of a milestone. The remaining work is only the gaps listed below. The new milestones (A–E) replace plan 03's M0–M6 numbering in `PROGRESS.md`. Acceptance criteria in `docs/plan.md` stay unedited (hard rule §8). Where a gap milestone meets a criterion differently, a later ADR says so.
+
+**How the existing code maps to plan 03**
+
+| Plan 03 | Existing | Status |
+|---|---|---|
+| §4 project loading | Ionide.ProjInfo; own `.sln`/`.slnx` discovery (`Floorplan.ProjectLoading/Discovery.fs`), not SolutionPersistence | kept (deviation: own solution parser) |
+| §4 tests excluded by default, `--include-tests`, `--exclude` | yes (`SolutionLoader.fs`, `Options.fs`) | done |
+| §4 `--restore`, `--config` | missing; catalog rules can already be added with `--catalog <file>` | gap → B, D (D reconciles `--catalog` with `floorplan.json`) |
+| §6 model `schemaVersion` semver | integer `CurrentSchemaVersion = 5` (`Model.fs`) | kept as integer = major version (deviation). Unknown major → error is a gap → B |
+| §6 module `purity`, effects `direct`/`via` | effects propagate over the call graph (`EffectAnalysis.fs`); there is no per-module purity or `via` in the model | gap → C |
+| §6 effect kinds | own categories (http-out, database, filesystem-read/write, process, native, environment, nondeterminism, background, …) and per-TFM JSON catalogs (`Floorplan.Catalog/catalogs`) | kept (deviation: plan kinds map onto these; the FP rules use the existing categories) |
+| §6 entry points `confidence`/`detector` | entry points have `Completeness`; exit points have `Confidence` | gap → E |
+| §7 `analyze`, `-o`, `--format site\|json` | yes | done |
+| §7 `render`, `diff`, `schema`, `--source-url` | missing | gap → B, D |
+| §8 architecture | different project split (Structure, Analysis, Architecture, Layout, Rendering, IL…), same extract → analyze → present layering | kept (deviation: no renames) |
+| §9 effects catalog + propagation | yes, richer than the plan (catalog extends/add/remove per TFM) | done; extension through `floorplan.json` is a gap → D |
+| §10 entry-point detectors | framework routing, attribute routes, hosted services, queues, timers, `main` (`docs/framework-routing.md`, `docs/controller-routing.md`) | done apart from `detector`/`confidence` fields → E |
+| §11 diff rules FP001–FP030, layer rules, `floorplan.json` | missing | gap → D (the main new work, needed by plan 05) |
+| §12 viewer: plain JS, embedded model, offline | yes | done |
+| §5 CSP meta tag; escape `>`, `&`, U+2028, U+2029 in embedded JSON | missing (`data.js` escapes only `</`; the landscape JSON blocks escape every `<`; nothing escapes `>`, `&`, U+2028, U+2029) | gap → A (security, first) |
+| §5 `--source-url` limited to `https:` | missing | gap → B |
+| M3 Playwright XSS and `file://` tests | browser smoke tests through Chromium (`tests/Floorplan.Tests/Browser.fs`, skipped when Chromium is absent) | gap → A: use the existing harness; no Microsoft.Playwright dependency unless it cannot assert the criterion (ADR then) |
+| M3 node `--test` layout tests | layout is in F# (`Floorplan.Layout`) and is tested there | not applicable (deviation) |
+| M7 gate integration | lives in `agent-gates`, after plan 05 | waits for plan 01/05 |
+
+**Conformance with 00 §2 that is *not* adopted now**
+- **License:** the repository has none, and `TODO.md` leaves the choice to the owner. A license change is a stop condition (00 §7), so no MIT `LICENSE` is added.
+- **Fantomas, `TreatWarningsAsErrors=true`, CPM, MinVer:** CPM is in place. Reformatting and turning warnings into errors across the whole existing code base is a large unrelated diff, so it is deferred to a follow-up, recorded in `PROGRESS.md`. New projects added by the gap milestones use the 00 §2 settings.
+- **Branch names:** `feature/<summary>` / `fix/<summary>` (the owner's standing convention) instead of `m<N>-<name>`, as in agent-gates ADR-001.
+- **Repository visibility:** the repository is already public. That is the owner's choice and is left unchanged.
+
+**Consequences.** Floorplan reaches plan 03's v0.3 "diff + layer rules" (needed by the gate runner) without rewriting a working product. The model keeps its own categories, so plan 05's integration consumes Floorplan's categories and not the plan's kind list.
+
+**Deviation from plan:** yes (§4 solution parsing, §6 schema version and effect kinds, §8 project layout, §12/M3 node tests, 00 §2 license/formatting).
