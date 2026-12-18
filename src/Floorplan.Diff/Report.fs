@@ -41,15 +41,50 @@ module Report =
         else
             None
 
-    /// The file a finding is located at: its first module's, in the new model or, for a removed module, the old.
-    let locationOf (oldModel: AnalysisModel) (newModel: AnalysisModel) (f: Finding) =
-        let find (m: AnalysisModel) id =
-            m.Units |> List.tryFind (fun u -> u.Id = id) |> Option.bind (fun u -> u.Location) |> Option.map (fun l -> m, l)
+    /// Where findings are located: each one's first module's file, in the new model or, for a removed module, the
+    /// old. Built once per report, so a report takes time linear in the models' size.
+    let locator (oldModel: AnalysisModel) (newModel: AnalysisModel) : Finding -> string option =
+        let index (m: AnalysisModel) =
+            let d = Collections.Generic.Dictionary<string, Location>()
 
-        f.Units
-        |> List.tryHead
-        |> Option.bind (fun id -> find newModel id |> Option.orElse (find oldModel id))
-        |> Option.bind (fun (m, l) -> relativePath m.Solution.Path l.File)
+            for u in m.Units do
+                match u.Location with
+                | Some l -> d.TryAdd(u.Id, l) |> ignore
+                | None -> ()
+
+            d
+
+        let inNew, inOld = index newModel, index oldModel
+
+        fun f ->
+            match List.tryHead f.Units with
+            | None -> None
+            | Some id ->
+                match inNew.TryGetValue id with
+                | true, l -> relativePath newModel.Solution.Path l.File
+                | _ ->
+                    match inOld.TryGetValue id with
+                    | true, l -> relativePath oldModel.Solution.Path l.File
+                    | _ -> None
+
+    /// The file a finding is located at (see `locator`).
+    let locationOf (oldModel: AnalysisModel) (newModel: AnalysisModel) (f: Finding) = locator oldModel newModel f
+
+    /// Text safe for a terminal or a CI log: control characters, line and paragraph separators and other format
+    /// characters from the models become \uXXXX, so a module name cannot start a line, a workflow command or an
+    /// escape sequence.
+    let safe (text: string) =
+        let b = StringBuilder(text.Length)
+
+        for c in text do
+            match Char.GetUnicodeCategory c with
+            | Globalization.UnicodeCategory.Control
+            | Globalization.UnicodeCategory.LineSeparator
+            | Globalization.UnicodeCategory.ParagraphSeparator
+            | Globalization.UnicodeCategory.Format -> b.Append(sprintf "\\u%04X" (int c)) |> ignore
+            | _ -> b.Append c |> ignore
+
+        b.ToString()
 
     let private counts (findings: Finding list) =
         let n s = findings |> List.filter (fun f -> f.Severity = s) |> List.length
@@ -58,14 +93,15 @@ module Report =
     /// One line per finding, then a summary line.
     let text (oldModel: AnalysisModel) (newModel: AnalysisModel) (findings: Finding list) =
         let b = StringBuilder()
+        let locate = locator oldModel newModel
 
         for f in findings do
             let where =
-                match locationOf oldModel newModel f with
-                | Some p -> p + ": "
+                match locate f with
+                | Some p -> safe p + ": "
                 | None -> ""
 
-            b.Append($"{where}{severityName f.Severity} {f.RuleId}: {f.Message}\n") |> ignore
+            b.Append($"{where}{severityName f.Severity} {f.RuleId}: {safe f.Message}\n") |> ignore
 
         let e, w, n = counts findings
 
@@ -87,6 +123,8 @@ module Report =
 
     /// `{ "findings": [...], "errors": n, "warnings": n, "notes": n }`.
     let json (oldModel: AnalysisModel) (newModel: AnalysisModel) (findings: Finding list) =
+        let locate = locator oldModel newModel
+
         write (fun w ->
             w.WriteStartObject()
             w.WriteStartArray "findings"
@@ -103,7 +141,7 @@ module Report =
 
                 w.WriteEndArray()
 
-                match locationOf oldModel newModel f with
+                match locate f with
                 | Some p -> w.WriteString("path", p)
                 | None -> w.WriteNull "path"
 
@@ -122,6 +160,9 @@ module Report =
     let sarif (toolVersion: string) (oldModel: AnalysisModel) (newModel: AnalysisModel) (findings: Finding list) =
         let uri (path: string) =
             path.Split '/' |> Array.map Uri.EscapeDataString |> String.concat "/"
+
+        let locate = locator oldModel newModel
+        let ruleIndex = Rules.all |> List.mapi (fun i r -> r.Id, i) |> Map.ofList
 
         write (fun w ->
             w.WriteStartObject()
@@ -155,13 +196,13 @@ module Report =
             for f in findings do
                 w.WriteStartObject()
                 w.WriteString("ruleId", f.RuleId)
-                w.WriteNumber("ruleIndex", Rules.all |> List.findIndex (fun r -> r.Id = f.RuleId))
+                w.WriteNumber("ruleIndex", ruleIndex[f.RuleId])
                 w.WriteString("level", severityName f.Severity)
                 w.WriteStartObject "message"
                 w.WriteString("text", f.Message)
                 w.WriteEndObject()
 
-                match locationOf oldModel newModel f with
+                match locate f with
                 | Some p ->
                     w.WriteStartArray "locations"
                     w.WriteStartObject()

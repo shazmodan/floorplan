@@ -86,7 +86,8 @@ floorplan render <model.json>            the website of a model written by --for
 floorplan schema                         print the JSON Schema of the model (schemas/floorplan-model.schema.json)
 floorplan diff <old.json> <new.json>     what a change did to the architecture (rules below)
       [--format text|json|sarif]     default text
-      [--config <file>]              floorplan.json; default: the one in the current directory, if any
+      [--config <file>]              floorplan.json; default: the one in the new model's solution folder,
+                                     else in the current directory; without one, no layer or pure rules
       [-o|--output <file>]           default: standard output
 ```
 
@@ -105,8 +106,9 @@ compiled and analyzed. On a terminal, a spinner line under the steps shows how l
 ### Comparing two models: `floorplan diff`
 
 `diff` compares two models of one solution, written by `analyze --format json` before and after a change, and
-reports what the change introduced. Modules are matched by project and name, never by line, so code that only
-moves gives no findings. The exit code is 1 when a finding is an error, 0 otherwise, and 2 when a model or the
+reports what the change introduced, and every layer violation and effect in a module declared pure (the two
+errors) the new model has. Modules are matched by project and name, never by line, so code that only moves gives no
+findings, and a finding has the same fingerprint in every run. The exit code is 1 when a finding is an error, 0 otherwise, and 2 when a model or the
 configuration cannot be read. SARIF output (2.1.0) locates each finding at its module's file, relative to the
 solution's folder, with a fingerprint made of the rule and the modules.
 
@@ -139,7 +141,7 @@ error, not ignored. `*` in a pattern matches any text, dots included.
 
 `layers` and `pure` are the rules of `diff`: a module is in the first layer whose patterns match its name and may
 depend on its own layer and those in `mayDependOn`. `exclude` and `catalogs` add to `--exclude` and `--catalog`
-for `analyze`; catalog paths are relative to the file.
+for `analyze`; catalog paths are relative to the file and must stay in its folder or below.
 
 ### A folder of solutions
 

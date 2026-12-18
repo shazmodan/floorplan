@@ -148,6 +148,15 @@ module Rules =
             | Some u -> u.DisplayName
             | None -> id
 
+        // What layer and pure patterns match: the module's full name, as written (empty for a global namespace).
+        let patternName (id: string) =
+            match newUnits.TryFind id |> Option.orElse (oldUnits.TryFind id) with
+            | Some u -> u.Name
+            | None -> id
+
+        // Categories the model hides by default (environment, nondeterminism) are not external systems.
+        let shown (c: EffectCategory) = not (List.contains c newModel.Presentation.HiddenCategories)
+
         let oldPurity = oldModel.Purity |> List.map (fun p -> p.Unit, p) |> Map.ofList
         let newPurity = newModel.Purity |> List.map (fun p -> p.Unit, p) |> Map.ofList
 
@@ -187,7 +196,7 @@ module Rules =
                   match oldPurity.TryFind id with
                   | Some before when before.Purity = Purity.Effectful && now.Purity = Purity.Effectful ->
                       let had = before.Effects |> List.map (fun e -> e.Category) |> set
-                      let added = now.Effects |> List.filter (fun e -> not (had.Contains e.Category))
+                      let added = now.Effects |> List.filter (fun e -> shown e.Category && not (had.Contains e.Category))
 
                       if not added.IsEmpty then
                           yield finding "FP002" $"{nameOf id} has a new kind of effect: {effectsText added}." [ id ] [ id ]
@@ -198,7 +207,7 @@ module Rules =
             let had = oldModel.ExitPoints |> List.map (fun x -> x.Category) |> set
 
             newModel.ExitPoints
-            |> List.filter (fun x -> not (had.Contains x.Category))
+            |> List.filter (fun x -> shown x.Category && not (had.Contains x.Category))
             |> List.groupBy (fun x -> x.Category)
             |> List.sortBy (fun (c, _) -> List.findIndex ((=) c) EffectCategory.all)
             |> List.map (fun (c, xs) ->
@@ -206,7 +215,7 @@ module Rules =
                 let names = units |> List.map nameOf |> String.concat ", "
                 finding "FP003" $"The solution has its first {categoryText c} effect, in {names}." units [ categoryText c ])
 
-        // FP010, FP011: new dependencies, against the layer rules.
+        // FP010: every dependency of the new model that breaks a layer rule; FP011: new ones that break none.
         let pairs (m: AnalysisModel) =
             m.Dependencies |> List.filter (fun d -> d.FromUnit <> d.ToUnit) |> List.map (fun d -> d.FromUnit, d.ToUnit) |> List.distinct
 
@@ -214,28 +223,31 @@ module Rules =
         let added = pairs newModel |> List.filter (fun p -> not (oldPairs.Contains p)) |> List.sort
 
         let violation (a: string, b: string) =
-            match Config.layerOf config (nameOf a), Config.layerOf config (nameOf b) with
+            match Config.layerOf config (patternName a), Config.layerOf config (patternName b) with
             | Some la, Some lb when la.Name <> lb.Name && not (List.contains lb.Name la.MayDependOn) -> Some(la, lb)
             | _ -> None
 
-        let fp010, fp011 =
-            added
-            |> List.map (fun (a, b) ->
-                match violation (a, b) with
-                | Some(la, lb) ->
+        let fp010 =
+            pairs newModel
+            |> List.sort
+            |> List.choose (fun (a, b) ->
+                violation (a, b)
+                |> Option.map (fun (la, lb) ->
                     let allowed =
                         if la.MayDependOn.IsEmpty then "none" else String.concat ", " la.MayDependOn
 
-                    Choice1Of2(
-                        finding
-                            "FP010"
-                            $"{nameOf a} ({la.Name}) now depends on {nameOf b} ({lb.Name}); {la.Name} may depend on: {allowed}."
-                            [ a; b ]
-                            [ a; b ]
-                    )
-                | None -> Choice2Of2(finding "FP011" $"{nameOf a} now depends on {nameOf b}." [ a; b ] [ a; b ]))
-            |> List.fold (fun (v, n) c -> match c with Choice1Of2 f -> (f :: v, n) | Choice2Of2 f -> (v, f :: n)) ([], [])
-            |> fun (v, n) -> List.rev v, List.rev n
+                    let verb = if oldPairs.Contains(a, b) then "depends" else "now depends"
+
+                    finding
+                        "FP010"
+                        $"{nameOf a} ({la.Name}) {verb} on {nameOf b} ({lb.Name}); {la.Name} may depend on: {allowed}."
+                        [ a; b ]
+                        [ a; b ]))
+
+        let fp011 =
+            added
+            |> List.filter (fun p -> (violation p).IsNone)
+            |> List.map (fun (a, b) -> finding "FP011" $"{nameOf a} now depends on {nameOf b}." [ a; b ] [ a; b ])
 
         // FP012: a cycle of modules that no cycle of the old model contained.
         let fp012 =
@@ -247,22 +259,19 @@ module Rules =
                 let names = c |> List.map nameOf |> String.concat ", "
                 finding "FP012" $"These modules now depend on each other in a cycle: {names}." c c)
 
-        // FP013: an effect in a module declared pure, that the old model did not have.
+        // FP013: every module of the new model that is declared pure and has an effect.
         let fp013 =
             let hasEffect (p: UnitPurity) =
                 p.Purity = Purity.Effectful || p.Purity = Purity.LoggingOnly
 
             [ for KeyValue(id, now) in newPurity do
-                  if hasEffect now && Config.isDeclaredPure config (nameOf id) then
-                      let already = oldPurity.TryFind id |> Option.exists hasEffect
-
-                      if not already then
-                          yield
-                              finding
-                                  "FP013"
-                                  $"{nameOf id} is declared pure in floorplan.json but is {purityText now.Purity}: {effectsText now.Effects}."
-                                  [ id ]
-                                  [ id ] ]
+                  if hasEffect now && Config.isDeclaredPure config (patternName id) then
+                      yield
+                          finding
+                              "FP013"
+                              $"{nameOf id} is declared pure in floorplan.json but is {purityText now.Purity}: {effectsText now.Effects}."
+                              [ id ]
+                              [ id ] ]
 
         // FP030: modules added and removed.
         let fp030 =

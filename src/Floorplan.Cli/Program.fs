@@ -120,7 +120,9 @@ let main argv =
                 | Error message ->
                     eprintfn "error: %s" message
                     2
-                | Ok(report, hasErrors) ->
+                | Ok(report, hasErrors, note) ->
+                    note |> Option.iter (eprintfn "note: %s")
+
                     match options.Output with
                     | Some file -> IO.File.WriteAllText(file, report)
                     | None -> Console.Out.Write report

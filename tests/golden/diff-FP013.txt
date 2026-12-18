@@ -1,4 +1,4 @@
-src/Shop/Domain/Pricing.fs: warning FP001: Shop.Domain.Pricing was pure and is now effectful: nondeterminism (direct).
-src/Shop/Domain/Pricing.fs: warning FP003: The solution has its first nondeterminism effect, in Shop.Domain.Pricing.
-src/Shop/Domain/Pricing.fs: error FP013: Shop.Domain.Pricing is declared pure in floorplan.json but is effectful: nondeterminism (direct).
+src/Shop/Domain/Pricing.fs: warning FP001: Shop.Domain.Pricing was pure and is now effectful: process (direct).
+src/Shop/Domain/Pricing.fs: warning FP003: The solution has its first process effect, in Shop.Domain.Pricing.
+src/Shop/Domain/Pricing.fs: error FP013: Shop.Domain.Pricing is declared pure in floorplan.json but is effectful: process (direct).
 1 error, 2 warnings, 0 notes.

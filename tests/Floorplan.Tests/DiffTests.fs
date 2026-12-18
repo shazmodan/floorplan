@@ -284,19 +284,52 @@ let ruleTests =
 
           test "FP013: an effect in a module declared pure is an error" {
               let changed =
-                  { (base' |> withPurity (purity "Shop.Domain.Pricing" Purity.Effectful [ EffectCategory.Nondeterminism, None ])) with
-                      ExitPoints = base'.ExitPoints @ [ exitIn "Shop.Domain.Pricing" EffectCategory.Nondeterminism 4 ] }
+                  { (base' |> withPurity (purity "Shop.Domain.Pricing" Purity.Effectful [ EffectCategory.Process, None ])) with
+                      ExitPoints = base'.ExitPoints @ [ exitIn "Shop.Domain.Pricing" EffectCategory.Process 4 ] }
 
               let findings = golden "FP013" changed
-              Expect.containsAll (findings |> List.map (fun f -> f.RuleId)) [ "FP001"; "FP003"; "FP013" ] "worsened, first clock use, declared pure"
+              Expect.equal (findings |> List.map (fun f -> f.RuleId)) [ "FP001"; "FP003"; "FP013" ] "worsened, first process start, declared pure"
               Expect.isTrue (Rules.hasErrors findings) "an error"
           }
 
-          test "FP013: an effect the old model already had is not new" {
+          test "FP013: any effect in a module declared pure is an error, also one the old model had" {
               let logging = base' |> withPurity (purity "Shop.Domain.Pricing" Purity.LoggingOnly [])
               let effectful = base' |> withPurity (purity "Shop.Domain.Pricing" Purity.Effectful [ EffectCategory.Process, None ])
               let rules = Rules.apply layered logging effectful |> List.map (fun f -> f.RuleId)
-              Expect.equal rules [ "FP001" ] "worsened, but the declared-pure module already had an effect"
+              Expect.equal rules [ "FP001"; "FP013" ] "logging-only to effectful: worsened, and still an error"
+              let same = Rules.apply layered logging logging
+              Expect.equal (same |> List.map (fun f -> f.RuleId)) [ "FP013" ] "an unchanged violation is still reported"
+              Expect.isTrue (Rules.hasErrors same) "an error"
+          }
+
+          test "FP010: an existing violation is still reported, with the same fingerprint" {
+              let violating = { base' with Dependencies = base'.Dependencies @ [ dep "Shop.Domain.Pricing" "Shop.Application.Checkout" ] }
+              let before = Rules.apply layered base' violating |> List.filter (fun f -> f.RuleId = "FP010")
+              let after = Rules.apply layered violating violating
+              Expect.equal (after |> List.map (fun f -> f.RuleId)) [ "FP010" ] "still an error"
+              Expect.equal (after |> List.map (fun f -> f.Fingerprint)) (before |> List.map (fun f -> f.Fingerprint)) "same fingerprint, so a baseline matches it"
+              Expect.stringContains after.Head.Message "Pricing (Domain) depends on" "says it is not new"
+          }
+
+          test "FP002, FP003: categories the model hides by default are not new kinds of system" {
+              let changed =
+                  { (base' |> withPurity (purity "Shop.Infrastructure.Db" Purity.Effectful [ EffectCategory.Database, None; EffectCategory.Nondeterminism, None ])) with
+                      ExitPoints = base'.ExitPoints @ [ exitIn "Shop.Infrastructure.Db" EffectCategory.Nondeterminism 9; exitIn "Shop.Infrastructure.Db" EffectCategory.Environment 12 ] }
+
+              Expect.isEmpty (Rules.apply layered base' changed) "no FP002, no FP003"
+          }
+
+          test "patterns match a module's full name, never its short label" {
+              let globalUnit = { unit "Domain" 1 with Id = "App:"; Name = ""; DisplayName = "Domain" }
+              let start = { model [ pure' "Domain" ] [] [] with Units = [ globalUnit ]; Purity = [ { Unit = "App:"; Purity = Purity.Pure; Effects = [] } ] }
+              let changed = { start with Purity = [ { Unit = "App:"; Purity = Purity.Effectful; Effects = [] } ] }
+
+              let config =
+                  match Config.parse "f" """{ "pure": ["Domain"] }""" with
+                  | Ok c -> c
+                  | Error e -> failwith e
+
+              Expect.isEmpty (Rules.apply config start changed |> List.filter (fun f -> f.RuleId = "FP013")) "the label is not the name"
           }
 
           test "FP030: modules added and removed" {
@@ -332,6 +365,19 @@ let reportTests =
               Expect.equal (Report.relativePath "C:\\repo\\App.slnx" "c:/REPO/src/A.fs") (Some "src/A.fs") "Windows ignores case"
               Expect.equal (Report.relativePath "/repo/App.slnx" "/Repo/src/A.fs") None "elsewhere it does not"
               Expect.equal (Report.relativePath "/repo/App.slnx" "/repo/src/../../etc/x") None "no .. segments"
+          }
+
+          test "text output escapes control characters from the models" {
+              let hostile = "Shop.Domain.Orders\n::error::forged\u001b[2J\u2028x"
+              let start = model [ pure' "Shop.Domain.Orders"; pure' "Shop.Domain.Pricing" ] [] []
+              let renamed = { start with Units = start.Units |> List.map (fun u -> if u.Name = "Shop.Domain.Orders" then { u with Name = hostile } else u) }
+              let changed = { renamed with Dependencies = [ dep "Shop.Domain.Orders" "Shop.Domain.Pricing" ] }
+              let text = Report.text renamed changed (Rules.apply Config.empty renamed changed)
+              Expect.isFalse (text.Contains "\n::error::") "no forged line"
+              Expect.isFalse (text.Contains "\u001b") "no escape character"
+              Expect.isFalse (text.Contains "\u2028") "no line separator"
+              Expect.stringContains text "Shop.Domain.Orders\\u000A::error::forged\\u001B[2J\\u2028x" "shown escaped"
+              Expect.equal (text.Split('\n').Length) 3 "one finding line, the summary, and the final newline"
           }
 
           test "SARIF validates against the SARIF 2.1.0 schema, with and without findings" {
@@ -433,6 +479,50 @@ let cliTests =
 
               let none = { Floorplan.Cli.Options.defaults with Path = Some(tempDir ()) }
               Expect.equal (Floorplan.Cli.Pipeline.withConfig none) (Ok none) "unchanged"
+          }
+
+          test "catalogs in floorplan.json must be in its folder or below" {
+              let dir = tempDir ()
+
+              for bad in [ "../outside.json"; "rules/../../outside.json"; Path.Combine(Path.GetTempPath(), "x.json"); "\\\\server\\share\\x.json"; "//server/share/x.json" ] do
+                  File.WriteAllText(Path.Combine(dir, "floorplan.json"), Text.Json.JsonSerializer.Serialize {| catalogs = [ bad ] |})
+
+                  match Floorplan.Cli.Pipeline.withConfig { Floorplan.Cli.Options.defaults with Path = Some dir } with
+                  | Ok o -> failtestf "accepted %s: %A" bad o.Catalogs
+                  | Error e -> Expect.stringContains e "must be a path in the file's folder" $"refused {bad}"
+
+              File.WriteAllText(Path.Combine(dir, "floorplan.json"), """{ "catalogs": ["rules/./a.json"] }""")
+              Expect.isOk (Floorplan.Cli.Pipeline.withConfig { Floorplan.Cli.Options.defaults with Path = Some dir }) "a path below is fine"
+          }
+
+          test "diff finds floorplan.json in the new model's solution folder, and says when there is none" {
+              let dir = tempDir ()
+              let solutionModel (m: AnalysisModel) = { m with Solution = { m.Solution with Path = Path.Combine(dir, "App.slnx") } }
+              let write name (m: AnalysisModel) =
+                  let p = Path.Combine(dir, name)
+                  File.WriteAllText(p, Json.serialize true (solutionModel m))
+                  p
+
+              let oldFile = write "old.json" base'
+              let newFile = write "new.json" (base' |> withPurity (purity "Shop.Domain.Pricing" Purity.Effectful [ EffectCategory.Process, None ]))
+
+              let options: Floorplan.Cli.Options.DiffOptions =
+                  { Old = oldFile; New = newFile; Format = Floorplan.Cli.Options.DiffFormat.Text; Config = None; Output = None }
+
+              match Floorplan.Cli.Pipeline.diff options with
+              | Ok(_, hasErrors, note) ->
+                  Expect.isFalse hasErrors "no rules without a file"
+                  Expect.isSome note "says no rules apply"
+              | Error e -> failtest e
+
+              File.WriteAllText(Path.Combine(dir, "floorplan.json"), """{ "pure": ["*.Domain.*"] }""")
+
+              match Floorplan.Cli.Pipeline.diff options with
+              | Ok(report, hasErrors, note) ->
+                  Expect.isTrue hasErrors "the solution folder's file applies"
+                  Expect.isNone note "no note"
+                  Expect.stringContains report "FP013" "FP013"
+              | Error e -> failtest e
           }
 
           test "a bad model or configuration is a tool error, exit code 2" {
