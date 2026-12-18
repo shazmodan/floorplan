@@ -14,7 +14,7 @@ Lightweight ADRs, newest first. See docs/00-shared-workflow.md §9.
 |---|---|---|
 | §4 project loading | Ionide.ProjInfo; own `.sln`/`.slnx` discovery (`Floorplan.ProjectLoading/Discovery.fs`), not SolutionPersistence | kept (deviation: own solution parser) |
 | §4 tests excluded by default, `--include-tests`, `--exclude` | yes (`SolutionLoader.fs`, `Options.fs`) | done |
-| §4 `--restore`, `--config` | missing | gap → B, D |
+| §4 `--restore`, `--config` | missing; catalog rules can already be added with `--catalog <file>` | gap → B, D (D reconciles `--catalog` with `floorplan.json`) |
 | §6 model `schemaVersion` semver | integer `CurrentSchemaVersion = 5` (`Model.fs`) | kept as integer = major version (deviation). Unknown major → error is a gap → B |
 | §6 module `purity`, effects `direct`/`via` | effects propagate over the call graph (`EffectAnalysis.fs`); there is no per-module purity or `via` in the model | gap → C |
 | §6 effect kinds | own categories (http-out, database, filesystem-read/write, process, native, environment, nondeterminism, background, …) and per-TFM JSON catalogs (`Floorplan.Catalog/catalogs`) | kept (deviation: plan kinds map onto these; the FP rules use the existing categories) |
@@ -26,7 +26,7 @@ Lightweight ADRs, newest first. See docs/00-shared-workflow.md §9.
 | §10 entry-point detectors | framework routing, attribute routes, hosted services, queues, timers, `main` (`docs/framework-routing.md`, `docs/controller-routing.md`) | done apart from `detector`/`confidence` fields → E |
 | §11 diff rules FP001–FP030, layer rules, `floorplan.json` | missing | gap → D (the main new work, needed by plan 05) |
 | §12 viewer: plain JS, embedded model, offline | yes | done |
-| §5 CSP meta tag; escape `>`, `&`, U+2028, U+2029 in embedded JSON | missing (only `<` is escaped) | gap → A (security, first) |
+| §5 CSP meta tag; escape `>`, `&`, U+2028, U+2029 in embedded JSON | missing (`data.js` escapes only `</`; the landscape JSON blocks escape every `<`; nothing escapes `>`, `&`, U+2028, U+2029) | gap → A (security, first) |
 | §5 `--source-url` limited to `https:` | missing | gap → B |
 | M3 Playwright XSS and `file://` tests | browser smoke tests through Chromium (`tests/Floorplan.Tests/Browser.fs`, skipped when Chromium is absent) | gap → A: use the existing harness; no Microsoft.Playwright dependency unless it cannot assert the criterion (ADR then) |
 | M3 node `--test` layout tests | layout is in F# (`Floorplan.Layout`) and is tested there | not applicable (deviation) |
