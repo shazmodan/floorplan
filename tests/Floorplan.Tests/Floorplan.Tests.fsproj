@@ -30,6 +30,7 @@
     <Compile Include="SymbolicSamples.fs" />
     <Compile Include="SymbolicTests.fs" />
     <Compile Include="PurityTests.fs" />
+    <Compile Include="DiffTests.fs" />
     <Compile Include="Main.fs" />
   </ItemGroup>
   <ItemGroup>
@@ -46,6 +47,7 @@
     <ProjectReference Include="..\..\src\Floorplan.Architecture\Floorplan.Architecture.fsproj" />
     <ProjectReference Include="..\..\src\Floorplan.Rendering\Floorplan.Rendering.fsproj" />
     <ProjectReference Include="..\..\src\Floorplan.Cli\Floorplan.Cli.fsproj" />
+    <ProjectReference Include="..\..\src\Floorplan.Diff\Floorplan.Diff.fsproj" />
     <ProjectReference Include="..\..\src\Floorplan.IL.Codegen.FSharp\Floorplan.IL.Codegen.FSharp.fsproj" />
     <ProjectReference Include="..\..\src\Floorplan.IL.Codegen.CSharp\Floorplan.IL.Codegen.CSharp.fsproj" />
     <ProjectReference Include="..\..\src\Floorplan.Catalog\Floorplan.Catalog.fsproj" />

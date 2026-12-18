@@ -113,6 +113,21 @@ let main argv =
             0
         else
             match results.TryGetResult Analyze, results.TryGetResult Render with
+            | None, None when results.Contains Diff ->
+                let options = toDiffOptions (results.GetResult Diff)
+
+                match Pipeline.diff options with
+                | Error message ->
+                    eprintfn "error: %s" message
+                    2
+                | Ok(report, hasErrors, note) ->
+                    note |> Option.iter (eprintfn "note: %s")
+
+                    match options.Output with
+                    | Some file -> IO.File.WriteAllText(file, report)
+                    | None -> Console.Out.Write report
+
+                    if hasErrors then 1 else 0
             | None, Some args ->
                 match Pipeline.render (toRenderOptions args) with
                 | Ok written ->

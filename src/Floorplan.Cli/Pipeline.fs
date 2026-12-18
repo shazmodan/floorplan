@@ -149,6 +149,65 @@ let buildModel (log: string -> unit) (store: Caching.Store) (catalogs: string li
     log "Deriving the C4 model"
     { model with Architecture = C4.derive model }
 
+/// Reads a floorplan.json file.
+let readConfig (path: string) : Result<Floorplan.Diff.Config, string> =
+    if not (File.Exists path) then
+        Error $"Configuration file not found: {path}"
+    else
+        try
+            // Its messages quote the file's text: escaped, so it cannot start a line in a CI log.
+            Floorplan.Diff.Config.parse (Path.GetFileName path) (File.ReadAllText path)
+            |> Result.mapError Floorplan.Diff.Report.safe
+        with e ->
+            Error $"Could not read {path}: {e.Message}"
+
+/// The folder of the solution a path names: the file's folder, the folder itself, or the current one.
+let private solutionFolder (path: string option) =
+    match path with
+    | Some p when File.Exists p -> Path.GetDirectoryName(Path.GetFullPath p)
+    | Some p when Directory.Exists p -> Path.GetFullPath p
+    | _ -> Environment.CurrentDirectory
+
+/// The analyze options with floorplan.json applied (plan section 4): --config, else floorplan.json in the
+/// solution's folder when there is one. Its projects to exclude join --exclude; its catalog files, relative to
+/// its folder, join --catalog.
+let withConfig (options: AnalyzeOptions) : Result<AnalyzeOptions, string> =
+    let file =
+        match options.Config with
+        | Some c -> Some(Path.GetFullPath c)
+        | None ->
+            let f = Path.Combine(solutionFolder options.Path, "floorplan.json")
+            if File.Exists f then Some f else None
+
+    match file with
+    | None -> Ok options
+    | Some f ->
+        readConfig f
+        |> Result.bind (fun c ->
+            let folder = Path.GetDirectoryName f
+            let inside = folder.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + string Path.DirectorySeparatorChar
+
+            // A catalog file named by the analyzed repository's floorplan.json must be in that file's folder or
+            // below: not rooted (a drive, a UNC share) and not out of it through "..". --catalog is the user's own.
+            let resolve (x: string) =
+                let full = Path.GetFullPath(Path.Combine(folder, x))
+                let comparison = if OperatingSystem.IsWindows() then StringComparison.OrdinalIgnoreCase else StringComparison.Ordinal
+
+                if Path.IsPathRooted x || x.StartsWith "\\" || x.StartsWith "//" || not (full.StartsWith(inside, comparison)) then
+                    Error(Floorplan.Diff.Report.safe $"{Path.GetFileName f}: the catalog \"{x}\" must be a path in the file's folder or below it.")
+                else
+                    Ok full
+
+            let resolved = c.Catalogs |> List.map resolve
+
+            match resolved |> List.tryPick (function Error e -> Some e | Ok _ -> None) with
+            | Some e -> Error e
+            | None ->
+                Ok
+                    { options with
+                        Exclude = options.Exclude @ c.Exclude
+                        Catalogs = options.Catalogs @ (resolved |> List.choose (function Ok p -> Some p | Error _ -> None)) })
+
 let private loadOptionsOf (options: AnalyzeOptions) =
     { Configuration = options.Configuration
       Framework = options.Framework
@@ -172,7 +231,7 @@ let private siteEntry (target: OutputTarget) =
     | true -> Path.Combine(target.Path, "floorplan.html")
     | false -> Path.Combine(target.Path, "index.html")
 
-let run (log: string -> unit) (options: AnalyzeOptions) : Result<Outcome, string> =
+let private runConfigured (log: string -> unit) (options: AnalyzeOptions) : Result<Outcome, string> =
     let loadOptions = loadOptionsOf options
 
     match SolutionProcess.inLoadingTurn (fun () -> SolutionLoader.load loadOptions options.Path) with
@@ -202,6 +261,10 @@ let run (log: string -> unit) (options: AnalyzeOptions) : Result<Outcome, string
                   Written = Path.GetFullPath written
                   HadFailures = not solution.Failures.IsEmpty }
 
+/// `floorplan analyze` of one solution, with its floorplan.json applied (withConfig).
+let run (log: string -> unit) (options: AnalyzeOptions) : Result<Outcome, string> =
+    withConfig options |> Result.bind (runConfigured log)
+
 /// `floorplan render`: the website of a model file, with the source links of --source-url (and none without it,
 /// whatever the file says). Reads JSON only and runs nothing (plan section 5). The site's index.html or the file.
 let render (options: RenderOptions) : Result<string, string> =
@@ -228,6 +291,54 @@ let render (options: RenderOptions) : Result<string, string> =
             match WebsiteRenderer.create().Render(model, target) with
             | Error(RenderError e) -> Error $"Could not write output: {e}"
             | Ok() -> Ok(Path.GetFullPath(siteEntry target))
+
+/// `floorplan diff`: the report of the rules between two model files, whether a finding is an error, and a note
+/// when no configuration was found. The configuration is --config, else floorplan.json in the new model's solution
+/// folder, else in the current directory, else none (no layer or pure rules).
+let diff (options: DiffOptions) : Result<string * bool * string option, string> =
+    let read (path: string) =
+        try
+            match Json.tryDeserialize (File.ReadAllText path) with
+            | Ok m -> Ok m
+            | Error e -> Error $"{path}: {e}"
+        with e ->
+            Error $"Could not read {path}: {e.Message}"
+
+    let configFor (newModel: AnalysisModel) =
+        match options.Config with
+        | Some c -> readConfig c |> Result.map (fun c -> c, None)
+        | None ->
+            let solutionFolder =
+                try
+                    Some(Path.GetDirectoryName(Path.GetFullPath newModel.Solution.Path))
+                with _ ->
+                    None
+
+            let candidates =
+                (solutionFolder |> Option.toList) @ [ Environment.CurrentDirectory ]
+                |> List.map (fun d -> Path.Combine(d, "floorplan.json"))
+
+            match candidates |> List.tryFind File.Exists with
+            | Some f -> readConfig f |> Result.map (fun c -> c, None)
+            | None ->
+                Ok(Floorplan.Diff.Config.empty, Some "No floorplan.json found (in the solution's folder or the current directory) and no --config: no layer or pure rules apply.")
+
+    match read options.Old, read options.New with
+    | Error e, _
+    | _, Error e -> Error e
+    | Ok oldModel, Ok newModel ->
+        match configFor newModel with
+        | Error e -> Error e
+        | Ok(config, note) ->
+            let findings = Floorplan.Diff.Rules.apply config oldModel newModel
+
+            let format =
+                match options.Format with
+                | DiffFormat.Text -> Floorplan.Diff.ReportFormat.Text
+                | DiffFormat.Json -> Floorplan.Diff.ReportFormat.Json
+                | DiffFormat.Sarif -> Floorplan.Diff.ReportFormat.Sarif
+
+            Ok(Floorplan.Diff.Report.render format toolVersion oldModel newModel findings, Floorplan.Diff.Rules.hasErrors findings, note)
 
 /// The solutions to analyze in a folder of solutions (docs/landscape-plan.md), when the path is one: a folder with
 /// no solution or project of its own, with solutions in its subfolders.

@@ -27,6 +27,7 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Floorplan.Model\Floorplan.Model.fsproj" />
+    <ProjectReference Include="..\Floorplan.Diff\Floorplan.Diff.fsproj" />
     <ProjectReference Include="..\Floorplan.ProjectLoading\Floorplan.ProjectLoading.fsproj" />
     <ProjectReference Include="..\Floorplan.Structure\Floorplan.Structure.fsproj" />
     <ProjectReference Include="..\Floorplan.Structure.FSharp\Floorplan.Structure.FSharp.fsproj" />

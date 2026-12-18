@@ -68,6 +68,7 @@ floorplan analyze <path/to/folder>       a folder of solutions, analyzed as one 
       [--format site|json]           default site; json writes the analysis model
       [--single-file]                one self-contained HTML file (without workspace.dsl)
       [--catalog <file>]             additional catalog rules, e.g. an in-house library as a boundary
+      [--config <file>]              floorplan.json (below); default: the one in the solution's folder, if any
       [--show <category,...>]        include categories hidden by default (environment, nondeterminism)
       [--no-build]
       [--restore]                    packages are always restored (by the build, or alone with --no-build)
@@ -83,6 +84,11 @@ floorplan render <model.json>            the website of a model written by --for
       [--source-url <https://...>]   link locations to the source: the solution's folder at a commit,
                                      e.g. https://github.com/<owner>/<repo>/blob/<commit>/
 floorplan schema                         print the JSON Schema of the model (schemas/floorplan-model.schema.json)
+floorplan diff <old.json> <new.json>     what a change did to the architecture (rules below)
+      [--format text|json|sarif]     default text
+      [--config <file>]              floorplan.json; default: the one in the new model's solution folder,
+                                     else in the current directory; without one, no layer or pure rules
+      [-o|--output <file>]           default: standard output
 ```
 
 `analyze` builds the solution and loads its projects through MSBuild, which runs the repository's MSBuild targets:
@@ -96,6 +102,46 @@ The exit code is 1 when some project could not be analyzed; the others are still
 While it runs, Floorplan writes each step to stderr with the time since the start: each project built, loaded,
 compiled and analyzed. On a terminal, a spinner line under the steps shows how long the current one has taken.
 `--quiet` writes only errors and the path of the output, `--silent` nothing at all.
+
+### Comparing two models: `floorplan diff`
+
+`diff` compares two models of one solution, written by `analyze --format json` before and after a change, and
+reports what the change introduced, and every layer violation and effect in a module declared pure (the two
+errors) the new model has. Modules are matched by project and name, never by line, so code that only moves gives no
+findings, and a finding has the same fingerprint in every run. The exit code is 1 when a finding is an error, 0 otherwise, and 2 when a model or the
+configuration cannot be read. SARIF output (2.1.0) locates each finding at its module's file, relative to the
+solution's folder, with a fingerprint made of the rule and the modules.
+
+| Rule | Severity | Reports |
+|---|---|---|
+| [FP001](docs/rules/FP001.md) | warning | a module's purity worsened |
+| [FP002](docs/rules/FP002.md) | note | a new kind of effect in an effectful module |
+| [FP003](docs/rules/FP003.md) | warning | the solution's first effect of a kind |
+| [FP010](docs/rules/FP010.md) | error | a new dependency that breaks a layer rule |
+| [FP011](docs/rules/FP011.md) | note | a new dependency |
+| [FP012](docs/rules/FP012.md) | warning | a new dependency cycle |
+| [FP013](docs/rules/FP013.md) | error | an effect in a module declared pure |
+| [FP030](docs/rules/FP030.md) | note | a module added or removed |
+
+### `floorplan.json`
+
+An optional file in the solution's folder. Every property is optional; anything Floorplan does not know is an
+error, not ignored. `*` in a pattern matches any text, dots included.
+
+```json
+{ "layers": [
+    { "name": "Domain", "modules": ["*.Domain.*"], "mayDependOn": [] },
+    { "name": "Application", "modules": ["*.Application.*"], "mayDependOn": ["Domain"] },
+    { "name": "Infrastructure", "modules": ["*.Infrastructure.*"], "mayDependOn": ["Domain", "Application"] }
+  ],
+  "pure": ["*.Domain.*"],
+  "exclude": ["Legacy.Tools"],
+  "catalogs": ["build/inhouse-catalog.json"] }
+```
+
+`layers` and `pure` are the rules of `diff`: a module is in the first layer whose patterns match its name and may
+depend on its own layer and those in `mayDependOn`. `exclude` and `catalogs` add to `--exclude` and `--catalog`
+for `analyze`; catalog paths are relative to the file and must stay in its folder or below.
 
 ### A folder of solutions
 

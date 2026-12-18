@@ -1,0 +1,182 @@
+{
+  "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+  "version": "2.1.0",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "floorplan",
+          "version": "1.2.3",
+          "rules": [
+            {
+              "id": "FP001",
+              "name": "PurityWorsened",
+              "shortDescription": {
+                "text": "A module\u0027s purity worsened: pure to logging-only, effectful or unknown, or logging-only to effectful."
+              },
+              "defaultConfiguration": {
+                "level": "warning"
+              }
+            },
+            {
+              "id": "FP002",
+              "name": "NewEffectKind",
+              "shortDescription": {
+                "text": "An effectful module has a new kind of effect."
+              },
+              "defaultConfiguration": {
+                "level": "note"
+              }
+            },
+            {
+              "id": "FP003",
+              "name": "NewExternalSystemKind",
+              "shortDescription": {
+                "text": "The solution has a kind of effect it had nowhere before (e.g. its first process start)."
+              },
+              "defaultConfiguration": {
+                "level": "warning"
+              }
+            },
+            {
+              "id": "FP010",
+              "name": "LayerViolation",
+              "shortDescription": {
+                "text": "A new dependency breaks a layer rule of floorplan.json."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              }
+            },
+            {
+              "id": "FP011",
+              "name": "NewDependency",
+              "shortDescription": {
+                "text": "A new dependency between modules that breaks no layer rule."
+              },
+              "defaultConfiguration": {
+                "level": "note"
+              }
+            },
+            {
+              "id": "FP012",
+              "name": "NewDependencyCycle",
+              "shortDescription": {
+                "text": "Modules newly depend on each other in a cycle."
+              },
+              "defaultConfiguration": {
+                "level": "warning"
+              }
+            },
+            {
+              "id": "FP013",
+              "name": "EffectInPureModule",
+              "shortDescription": {
+                "text": "A module that floorplan.json declares pure has an effect."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              }
+            },
+            {
+              "id": "FP030",
+              "name": "ModuleAddedOrRemoved",
+              "shortDescription": {
+                "text": "A module was added or removed."
+              },
+              "defaultConfiguration": {
+                "level": "note"
+              }
+            }
+          ]
+        }
+      },
+      "results": [
+        {
+          "ruleId": "FP001",
+          "ruleIndex": 0,
+          "level": "warning",
+          "message": {
+            "text": "Shop.Domain.Pricing was pure and is now effectful: nondeterminism (direct)."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/Shop/Domain/Pricing.fs",
+                  "uriBaseId": "%SRCROOT%"
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "floorplanFingerprint/v1": "ff1a499b2bd3122c08d10456f2c94e41"
+          }
+        },
+        {
+          "ruleId": "FP010",
+          "ruleIndex": 3,
+          "level": "error",
+          "message": {
+            "text": "Shop.Domain.Orders (Domain) now depends on Shop.Infrastructure.Db (Infrastructure); Domain may depend on: none."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/Shop/Domain/Orders.fs",
+                  "uriBaseId": "%SRCROOT%"
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "floorplanFingerprint/v1": "c9f4cf0d6012cdab98fffed287f4e031"
+          }
+        },
+        {
+          "ruleId": "FP012",
+          "ruleIndex": 5,
+          "level": "warning",
+          "message": {
+            "text": "These modules now depend on each other in a cycle: Shop.Domain.Orders, Shop.Infrastructure.Db."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/Shop/Domain/Orders.fs",
+                  "uriBaseId": "%SRCROOT%"
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "floorplanFingerprint/v1": "21b7062d4024f49be33e1d483c45d0c3"
+          }
+        },
+        {
+          "ruleId": "FP013",
+          "ruleIndex": 6,
+          "level": "error",
+          "message": {
+            "text": "Shop.Domain.Pricing is declared pure in floorplan.json but is effectful: nondeterminism (direct)."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/Shop/Domain/Pricing.fs",
+                  "uriBaseId": "%SRCROOT%"
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "floorplanFingerprint/v1": "0498413698d77e9b88998171641569b2"
+          }
+        }
+      ]
+    }
+  ]
+}
