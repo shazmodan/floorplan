@@ -36,7 +36,9 @@ let private source = "https://example.test/repo/blob/abc123/"
 
 [<Tests>]
 let tests =
-    testList
+    // One browser at a time across the suite (with RenderingTests and LandscapeTests).
+    testSequencedGroup "browser"
+    <| testList
         "Render command"
         [ test "parses render <model.json> -o <dir> --single-file --source-url" {
               let o = parseRender [ "render"; "m.json"; "-o"; "site"; "--single-file"; "--source-url"; source ]
