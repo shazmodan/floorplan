@@ -129,7 +129,7 @@ let tests =
               let folder = tempDir ()
               let index = WebsiteRenderer.render (shopModel.Force()) { Path = folder; SingleFile = false }
               let html = File.ReadAllText index
-              Expect.stringContains html $"content=\"{SiteChecks.planPolicy}\"" "the plan's policy, as is"
+              Expect.stringContains html $"content=\"{SiteChecks.sitePolicy}\"" "the plan's policy, with base-uri and form-action"
               SiteChecks.checkPolicy html
 
               let single = WebsiteRenderer.render (shopModel.Force()) { Path = tempDir (); SingleFile = true }
@@ -147,7 +147,7 @@ let tests =
 
           test "the browser harness sees a dialog and what a page logs" {
               match Browser.find () with
-              | None -> skiptest "No Chromium-based browser found; set FLOORPLAN_BROWSER to run browser smoke tests."
+              | None -> SiteChecks.noBrowser ()
               | Some browser ->
                   let dir = tempDir ()
                   let page = Path.Combine(dir, "probe.html")
@@ -160,13 +160,22 @@ let tests =
 
           test "a hostile module name renders as text, opens no dialog and logs nothing, from file://" {
               match Browser.find () with
-              | None -> skiptest "No Chromium-based browser found; set FLOORPLAN_BROWSER to run browser smoke tests."
+              | None -> SiteChecks.noBrowser ()
               | Some browser ->
                   for singleFile in [ false; true ] do
                       let page =
                           WebsiteRenderer.render (hostileModel.Force()) { Path = tempDir (); SingleFile = singleFile }
 
-                      for hash in [ ""; "#/projects"; "#/architecture"; "#/units"; "#/unit/Shop.Core%3AShop.Core.Orders" ] do
+                      for hash in
+                          [ ""
+                            "#/projects"
+                            "#/units"
+                            "#/flow"
+                            "#/architecture"
+                            "#/entry-points"
+                            "#/exit-points"
+                            "#/diagnostics"
+                            "#/unit/Shop.Core%3AShop.Core.Orders" ] do
                           let what = $"'{hash}' (single file: {singleFile})"
                           let load = Browser.load browser page hash 30000
                           Expect.isTrue load.Completed $"{what}: the page finished, so no dialog opened"
@@ -175,6 +184,33 @@ let tests =
 
                           if hash.StartsWith "#/unit" then
                               Expect.stringContains load.Dom SiteChecks.hostileAsText $"{what}: the name is visible as text"
+          }
+
+          test "model values become class names only when they are known ones" {
+              match Browser.find () with
+              | None -> SiteChecks.noBrowser ()
+              | Some browser ->
+                  let dir = tempDir ()
+                  let index = WebsiteRenderer.render (ExitPointTests.shopModel.Force()) { Path = dir; SingleFile = false }
+                  // A model written by hand (render reads any model JSON): kinds and completeness that add a class.
+                  let data = Path.Combine(dir, "data.js")
+                  let original = File.ReadAllText data
+
+                  let patched =
+                      original
+                          .Replace("\"kind\":\"container\"", "\"kind\":\"container zz-injected\"")
+                          .Replace("\"completeness\":\"complete\"", "\"completeness\":\"complete zz-injected\"")
+
+                  Expect.isTrue (patched.Contains "\"kind\":\"container zz-injected\"") "a C4 kind patched"
+                  Expect.isTrue (patched.Contains "\"completeness\":\"complete zz-injected\"") "a completeness patched"
+                  File.WriteAllText(data, patched)
+                  let injected = Text.RegularExpressions.Regex("class=\"[^\"]*zz-injected")
+
+                  for hash in [ "#/architecture/containers"; "#/flow"; "#/entry-points"; "#/unit/Shop.Web%3AShop.Web.Handlers" ] do
+                      let load = Browser.load browser index hash 30000
+                      Expect.isTrue load.Completed $"{hash}: finished"
+                      Expect.isEmpty load.Console $"{hash}: nothing logged: %A{load.Console}"
+                      Expect.isFalse (injected.IsMatch load.Dom) $"{hash}: no class from the model's value"
           }
 
           test "the JSON renderer writes the model, which reads back equal" {

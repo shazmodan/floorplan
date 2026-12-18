@@ -22,6 +22,16 @@ let hostileAsText = "&lt;/script&gt;&lt;img src=x onerror=alert(1)&gt;"
 let planPolicy =
     "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:"
 
+/// The plan's policy with base-uri and form-action, which default-src does not cover (ADR-002).
+let sitePolicy = planPolicy + "; base-uri 'none'; form-action 'none'"
+
+/// Where no browser is installed a browser test is skipped, but not on CI, where it must prove its criterion.
+let noBrowser () =
+    if String.IsNullOrEmpty(Environment.GetEnvironmentVariable "CI") then
+        skiptest "No Chromium-based browser found; set FLOORPLAN_BROWSER to run browser smoke tests."
+    else
+        failtest "No Chromium-based browser found on CI; set FLOORPLAN_BROWSER."
+
 let private meta =
     Regex("<meta http-equiv=\"Content-Security-Policy\" content=\"([^\"]*)\">")
 
@@ -55,22 +65,25 @@ let checkPolicy (html: string) =
         Expect.isFalse (m.Groups[1].Value.Contains '\r') "inline bodies have only LF, as a browser reads them before hashing"
 
     if scripts.IsEmpty && styles.IsEmpty then
-        Expect.equal (meta.Match(html).Groups[1].Value) planPolicy "the plan's policy"
+        Expect.equal (meta.Match(html).Groups[1].Value) sitePolicy "the plan's policy, with base-uri and form-action"
     else
         Expect.equal (policy |> Map.tryFind "default-src") (Some [ "'none'" ]) "nothing by default"
         Expect.equal (policy |> Map.tryFind "img-src") (Some [ "'self'"; "data:" ]) "images as the plan allows"
         Expect.equal (policy |> Map.tryFind "script-src" |> Option.map Set.ofList) (Some(Set.ofList scripts)) "exactly its inline scripts"
         Expect.equal (policy |> Map.tryFind "style-src" |> Option.map Set.ofList) (Some(Set.ofList styles)) "exactly its inline styles"
-        Expect.equal (policy |> Map.keys |> Set.ofSeq) (Set.ofList [ "default-src"; "script-src"; "style-src"; "img-src" ]) "no other directive"
+        Expect.equal (policy |> Map.tryFind "base-uri") (Some [ "'none'" ]) "no base element"
+        Expect.equal (policy |> Map.tryFind "form-action") (Some [ "'none'" ]) "no form submission"
+        Expect.equal (policy |> Map.keys |> Set.ofSeq) (Set.ofList [ "default-src"; "script-src"; "style-src"; "img-src"; "base-uri"; "form-action" ]) "no other directive"
 
 /// XML namespace names, which identify and are never fetched.
 let private namespaces =
     set [ "http://www.w3.org/2000/svg"; "http://www.w3.org/1999/xlink"; "http://www.w3.org/1999/xhtml" ]
 
 let private url =
-    Regex(@"(?i)\b(?:https?|ftp|wss?):\/\/[^\s""'<>)\\]*|(?:src|href|action|url)\s*[=(]\s*[""']?\/\/[^\s""'<>)]*")
+    Regex(@"(?i)\b(?:https?|ftp|wss?):\/\/[^\s""'<>)\\]*|(?:src|href|action|url)\s*[=(]\s*[""']?\/\/[^\s""'<>)]*|@import\b[^;]*")
 
-/// Every URL in `text` that points outside the site.
+/// Every URL in `text` that points outside the site: absolute URLs of a network scheme, protocol-relative
+/// src/href/action/url() values, and any CSS @import. Relative paths inside the site are not external.
 let externalUrls (text: string) =
     url.Matches text |> Seq.map (fun m -> m.Value) |> Seq.filter (namespaces.Contains >> not) |> List.ofSeq
 

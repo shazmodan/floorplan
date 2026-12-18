@@ -18,8 +18,8 @@ let private candidates =
 let find () =
     candidates |> List.tryFind (fun c -> not (String.IsNullOrEmpty c) && File.Exists c)
 
-/// What loading a page showed: its DOM after scripts ran, what the page itself logged to the console (CSP
-/// violations, errors, console calls; not the browser's own extensions), and whether it finished. A dialog
+/// What loading a page showed: its DOM after scripts ran, what was logged to the console (CSP violations, errors,
+/// console calls; whatever their source, apart from the browser's own extensions and tools), and whether it finished. A dialog
 /// (alert, confirm, prompt) blocks a headless browser, so a page that opened one does not finish.
 type PageLoad =
     { Dom: string
@@ -27,7 +27,10 @@ type PageLoad =
       Completed: bool }
 
 let private consoleLine =
-    System.Text.RegularExpressions.Regex(@":CONSOLE(?:\(\d+\))?:?\d*\]\s*(.*), source: (file:[^\s]*)")
+    System.Text.RegularExpressions.Regex(@":CONSOLE[^\]]*\]\s*(.*)$")
+
+let private browserOwn (line: string) =
+    line.Contains "source: chrome-extension://" || line.Contains "source: devtools://"
 
 /// Load the page at file `path` (with an optional #hash or ?query), waiting at most `timeoutMs`.
 let load (browser: string) (path: string) (hash: string) (timeoutMs: int) =
@@ -65,8 +68,8 @@ let load (browser: string) (path: string) (hash: string) (timeoutMs: int) =
     let console =
         errors.Result.Split('\n')
         |> Array.choose (fun line ->
-            let m = consoleLine.Match line
-            if m.Success then Some(m.Groups[1].Value.Trim()) else None)
+            let m = consoleLine.Match(line.TrimEnd '\r')
+            if m.Success && not (browserOwn line) then Some(m.Groups[1].Value.Trim()) else None)
         |> List.ofArray
 
     { Dom = (if completed then output.Result else "")

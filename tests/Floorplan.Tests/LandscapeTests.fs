@@ -286,9 +286,15 @@ let tests =
                       SiteChecks.checkEscaped [ "one.html", html ] "& zq" "\\u2028\\u2029 \\u0026 zq"
 
                       match Browser.find () with
-                      | None -> ()
+                      | None -> SiteChecks.noBrowser ()
                       | Some browser ->
-                          for query in [ "#/solutions"; "?solution=orders#/units" ] do
+                          // A malformed query falls back to the landscape.
+                          let malformed = Browser.load browser file "?solution=%#/solutions" 30000
+                          Expect.isTrue malformed.Completed "a malformed query: finished"
+                          Expect.isEmpty malformed.Console $"a malformed query: nothing logged: %A{malformed.Console}"
+                          Expect.stringContains malformed.Dom SiteChecks.hostileAsText "a malformed query: the landscape"
+
+                          for query in [ "#/solutions"; "#/interactions"; "#/architecture"; "#/diagnostics"; "?solution=orders#/units" ] do
                               let load = Browser.load browser file query 30000
                               Expect.isTrue load.Completed $"{query}: the page finished, so no dialog opened"
                               Expect.isEmpty load.Console $"{query}: no console errors or CSP violations: %A{load.Console}"
@@ -296,6 +302,17 @@ let tests =
                               Expect.isFalse (load.Dom.Contains "<img") $"{query}: no element was made from it"
               finally
                   try Directory.Delete(dir, true) with _ -> ()
+          }
+
+          test "a slug is never '.' or '..': dots and dashes are trimmed from its ends" {
+              for name, slug in
+                  [ "..", "solution"
+                    ".", "solution"
+                    "...", "solution"
+                    "-.a.-", "a"
+                    "Shop.Web", "shop.web"
+                    "My Shop", "my-shop" ] do
+                  Expect.equal (Landscape.slugOf name) slug name
           }
 
           test "--single-file is refused, with the size, for a landscape larger than one file is allowed" {

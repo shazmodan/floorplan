@@ -56,9 +56,9 @@ let private linkScript (link: LandscapeLink) =
     $"window.FLOORPLAN_LANDSCAPE_LINK = {json};\n"
 
 /// The page's Content-Security-Policy (plan section 5), as index.html carries it for scripts and styles in files
-/// beside it.
+/// beside it; base-uri and form-action, which default-src does not cover, added (ADR-002).
 let policy =
-    "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:"
+    "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'"
 
 let private policyTag (value: string) =
     $"<meta http-equiv=\"Content-Security-Policy\" content=\"{value}\">"
@@ -79,7 +79,7 @@ let private inline' (html: string) (css: string) (js: string) (data: string) =
     let dataBody, jsBody = scriptBody data, scriptBody js
 
     let hashed =
-        $"default-src 'none'; script-src {sha256 dataBody} {sha256 jsBody}; style-src {sha256 styleBody}; img-src 'self' data:"
+        $"default-src 'none'; script-src {sha256 dataBody} {sha256 jsBody}; style-src {sha256 styleBody}; img-src 'self' data:; base-uri 'none'; form-action 'none'"
 
     let page =
         html
@@ -187,7 +187,8 @@ let renderLandscapeFile (landscape: Landscape) (models: (string * AnalysisModel)
     // Which page the file is: the solution its query names, or the landscape.
     let choose =
         "(function () {\n"
-        + "  var m = /[?&]solution=([^&#]*)/.exec(location.search), slug = m ? decodeURIComponent(m[1]) : null;\n"
+        + "  var m = /[?&]solution=([^&#]*)/.exec(location.search), slug = null;\n"
+        + "  try { slug = m ? decodeURIComponent(m[1]) : null; } catch (e) { slug = null; }\n"
         + "  function read(id) { var e = document.getElementById(id); return e ? JSON.parse(e.textContent) : null; }\n"
         + "  var model = slug ? read(\"floorplan-solution:\" + slug) : null;\n"
         + "  window.FLOORPLAN_SINGLE_FILE = true;\n"
