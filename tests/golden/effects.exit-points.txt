@@ -17,6 +17,10 @@ http-out | Effects.App:Effects.Payloads | Effects.Payloads::user | System.Net.Ht
 http-out | Effects.App:Effects.Payloads | Effects.Payloads::order | System.Net.Http.HttpClient::GetStringAsync | via - | template:https://api.example.org/orders/{…} | Effects/Effects.App/Payloads.fs:16
 filesystem-read | Effects.App:Effects.Payloads | Effects.Payloads::file | System.IO.File::ReadAllText | via - | template:data/{…} | Effects/Effects.App/Payloads.fs:18
 filesystem-read | Effects.App:Effects.Payloads | Effects.Payloads::anything | System.IO.File::ReadAllText | via - | dynamic:- | Effects/Effects.App/Payloads.fs:20
+filesystem-read | Effects.App:Effects.Purity.A | Effects.Purity/A::read | System.IO.File::ReadAllText | via - | dynamic:- | Effects/Effects.App/Purity.fs:10
+filesystem-write | Effects.App:Effects.Purity.Cycle.Pong | Effects.Purity/Cycle/Pong::pong | System.IO.File::AppendAllText | via - | literal:pong.txt | Effects/Effects.App/Purity.fs:36
+nondeterminism | Effects.App:Effects.Purity.F | Effects.Purity/F::stamp | System.DateTime::get_UtcNow | via - | - | Effects/Effects.App/Purity.fs:28
+environment | Effects.App:Effects.Purity.Printer | Effects.Purity/Printer::show | System.Console::get_Out | via FSharp.Core | - | Effects/Effects.App/Purity.fs:40
 database | Effects.App:Effects.ThroughWrappers | Effects.ThroughWrappers::execLiteral | System.Data.Common.DbCommand::ExecuteNonQuery | via Effects.Wrappers | literal:DELETE FROM sessions | Effects/Effects.App/ThroughWrappers.fs:9
 database | Effects.App:Effects.ThroughWrappers | Effects.ThroughWrappers::executeRecord | System.Data.Common.DbCommand::ExecuteNonQuery | via Effects.Wrappers | literal:UPDATE orders SET seen = 1 | Effects/Effects.App/ThroughWrappers.fs:11
 database | Effects.App:Effects.ThroughWrappers | Effects.ThroughWrappers::execTaskLiteral | System.Data.Common.DbCommand::ExecuteNonQueryAsync | via Effects.Wrappers | literal:DELETE FROM tokens | Effects/Effects.App/ThroughWrappers.fs:13

@@ -232,6 +232,34 @@ type Trace =
     { EntryPointId: string
       ExitPointIds: string list }
 
+/// How a unit's code relates to side-effects (plan section 6), from what its members call, themselves and through
+/// the solution's code they call.
+[<RequireQualifiedAccess>]
+type Purity =
+    /// No effect, no log call, and every call through an abstraction followed.
+    | Pure
+    /// Its only effects come through log calls.
+    | LoggingOnly
+    /// It has an effect other than through a log call, itself or through code it calls.
+    | Effectful
+    /// No effect other than through log calls is known, but it calls an abstract member of the solution's own
+    /// code that no implementation was found for.
+    | Unknown
+
+/// One category of effect a unit has.
+type UnitEffect =
+    { Category: EffectCategory
+      /// True when the unit has an exit point of the category itself.
+      Direct: bool
+      /// When not direct: the first unit on the shortest call path that has the effect directly (ties broken by id).
+      Via: string option }
+
+type UnitPurity =
+    { Unit: string
+      Purity: Purity
+      /// By category, in the categories' order.
+      Effects: UnitEffect list }
+
 type Point = { X: float; Y: float }
 
 type NodeLayout =
@@ -384,6 +412,8 @@ type AnalysisModel =
       EntryPoints: EntryPoint list
       ExitPoints: ExitPoint list
       Traces: Trace list
+      /// Every unit's purity, sorted by unit id.
+      Purity: UnitPurity list
       Layout: Layout
       Presentation: Presentation
       /// The C4 model of the solution, derived from everything above.
@@ -393,9 +423,9 @@ type AnalysisModel =
 module AnalysisModel =
     /// 2: the C4 model (Architecture). 3: dependencies between types, and what an entry point is registered
     /// through. 4: the Entity Framework Core context of a database exit point.
-    /// 5: the connection a dependency opens for a database exit point.
+    /// 5: the connection a dependency opens for a database exit point. 6: every unit's purity (Purity).
     [<Literal>]
-    let CurrentSchemaVersion = 5
+    let CurrentSchemaVersion = 6
 
     let emptyArchitecture =
         { Elements = []
@@ -428,6 +458,7 @@ module AnalysisModel =
           EntryPoints = []
           ExitPoints = []
           Traces = []
+          Purity = []
           Layout = emptyLayout
           Presentation =
             { HiddenCategories = [ EffectCategory.Environment; EffectCategory.Nondeterminism ]

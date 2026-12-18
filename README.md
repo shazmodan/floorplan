@@ -21,6 +21,10 @@ writes a static website to `./floorplan-out` that shows:
 4. **Exit points**: outbound HTTP, database, file, process, messages sent and other side-effects, the module each
    belongs to, and the dependency it goes through.
 5. **Traces**: the side-effects each entry point can cause.
+   **Purity**: each module is pure, logging only, effectful, or unknown (it calls an abstract member of the
+   solution that no implementation was found for), from what it calls itself and through other modules. The module
+   graph shows it by colour and by a glyph in each label, with a legend; each effect is listed as direct or via
+   the module it comes through.
 6. **Architecture**: a [C4 model](https://c4model.com) of the solution in its four levels, derived from the
    above: the system with its users and the external systems it reaches, its applications (containers), each
    application's components (the modules of its own project and of the libraries it references) and each

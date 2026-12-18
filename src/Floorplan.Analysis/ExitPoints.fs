@@ -31,7 +31,9 @@ type ProjectContext =
 /// An exit point before ids are assigned.
 type Found =
     { ExitPoint: ExitPoint
-      SortKey: string * string * int * int * string }
+      SortKey: string * string * int * int * string
+      /// True when the exit point is the effect of log calls.
+      Logged: bool }
 
 /// A log call: a call site whose declared target matches a catalog logger rule.
 type private LogSite =
@@ -142,8 +144,9 @@ let private generatedLogger (ctx: ProjectContext) (declared: MethodRef) =
         | Some(def, _) -> loggerAttribute ctx def.Attributes
         | None -> None
 
-let analyze (ctx: ProjectContext) (assembly: AssemblyDef) : Found list * Diagnostic list =
+let analyze (ctx: ProjectContext) (assembly: AssemblyDef) : Found list * Diagnostic list * Purity.MemberFacts list =
     let found = ResizeArray<Found>()
+    let facts = ResizeArray<Purity.MemberFacts>()
 
     // The application assemblies that share this one's memory cache: it and the ones of the solution it references.
     let applications =
@@ -752,6 +755,47 @@ let analyze (ctx: ProjectContext) (assembly: AssemblyDef) : Found list * Diagnos
                     |> Array.filter (fun (_, ins, declared, _) ->
                         not (generatedBody && ((ctx.Matcher.Logger declared).IsSome || (delegateLogger ins.Offset declared).IsSome)))
 
+                // What the member does, for purity: the solution's members it calls or makes to run later, whether
+                // it logs, and the abstract members of the solution it calls that nothing implements.
+                let isLogSite (ins: Instruction) (declared: MethodRef) =
+                    (ctx.Matcher.Logger declared).IsSome
+                    || (generatedLogger ctx declared).IsSome
+                    || (delegateLogger ins.Offset declared).IsSome
+
+                let calls =
+                    ctx.Graph.Callees m.Ref
+                    |> List.filter (fun e -> e.Kind <> Initializer && ctx.Set.IsUser e.Target.Type.Assembly)
+                    |> List.map (fun e -> e.Target.Display)
+                    |> List.distinct
+
+                let resolvedAt =
+                    ctx.Graph.Callees m.Ref
+                    |> List.filter (fun e -> e.Kind = Direct || e.Kind = Virtual)
+                    |> List.map (fun e -> e.Offset)
+                    |> set
+
+                let unresolved =
+                    body.Instructions
+                    |> Array.choose (fun ins ->
+                        match ins.Op with
+                        | CallVirt declared when not (resolvedAt.Contains ins.Offset) && ctx.Set.IsUser declared.Type.Assembly ->
+                            match ctx.Set.TryMethod declared with
+                            | Some(def, _) when def.IsAbstract -> Some declared.Display
+                            | _ -> None
+                        | _ -> None)
+                    |> Array.distinct
+                    |> Array.toList
+
+                let firstPoint =
+                    body.Instructions |> Array.tryPick (fun ins -> ins.Point)
+
+                facts.Add
+                    { Member = m.Ref.Display
+                      Unit = ctx.Attributor.Attribute(projectId, m.Ref, firstPoint) |> Option.map (fun u -> u.Id)
+                      Calls = calls
+                      Logs = body.Instructions |> Array.exists (fun ins -> match ins.Op with Call d | CallVirt d -> isLogSite ins d | _ -> false)
+                      Unresolved = unresolved }
+
                 for (index, ins, declared, edges) in sites do
                     let point = Instruction.pointAt body.Instructions index
                     let isNewObj = match ins.Op with NewObj _ -> true | _ -> false
@@ -798,7 +842,8 @@ let analyze (ctx: ProjectContext) (assembly: AssemblyDef) : Found list * Diagnos
                                           Connection = connection
                                           Confidence = confidence
                                           Evidence = { Steps = steps } }
-                                      SortKey = sortKey u.Id location ins.Offset category ruleId }
+                                      SortKey = sortKey u.Id location ins.Offset category ruleId
+                                      Logged = false }
                             | None -> unattributed category m point
 
                     let add = addOpening None
@@ -1133,6 +1178,7 @@ let analyze (ctx: ProjectContext) (assembly: AssemblyDef) : Found list * Diagnos
                   Connection = None
                   Confidence = confidenceOf d.Steps
                   Evidence = { Steps = steps } }
-              SortKey = sortKey g.Unit (location first) first.Offset g.Category d.RuleId }
+              SortKey = sortKey g.Unit (location first) first.Offset g.Category d.RuleId
+              Logged = true }
 
-    List.ofSeq found, List.ofSeq diagnostics
+    List.ofSeq found, List.ofSeq diagnostics, List.ofSeq facts

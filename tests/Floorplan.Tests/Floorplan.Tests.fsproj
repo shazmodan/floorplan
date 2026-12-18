@@ -29,6 +29,7 @@
     <Compile Include="LibraryPayloadTests.fs" />
     <Compile Include="SymbolicSamples.fs" />
     <Compile Include="SymbolicTests.fs" />
+    <Compile Include="PurityTests.fs" />
     <Compile Include="Main.fs" />
   </ItemGroup>
   <ItemGroup>

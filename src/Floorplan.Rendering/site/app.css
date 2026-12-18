@@ -259,6 +259,11 @@ ul.plain li { padding: 3px 0; }
 .g-node:hover rect, .g-node:focus rect { stroke: var(--accent); stroke-width: 2; }
 .g-node:focus { outline: none; }
 .g-node.group rect { stroke-dasharray: 5 3; }
+/* Purity (plan section 12, v0.2): a colour and a glyph in the label, so it never relies on colour alone. */
+.g-node.purity-pure rect { stroke: var(--ok); }
+.g-node.purity-logging-only rect { stroke: var(--accent); }
+.g-node.purity-effectful rect { stroke: var(--warn); fill: var(--warn-soft); }
+.g-node.purity-unknown rect { stroke: var(--muted); stroke-dasharray: 2 2; }
 .g-node.selected rect { stroke: var(--text); stroke-width: 2.5; }
 .g-node.dependency rect { stroke: var(--dependency); stroke-width: 2; fill: var(--accent-soft); }
 .g-node.dependent rect { stroke: var(--dependent); stroke-width: 2; }
@@ -310,6 +315,12 @@ ul.plain li { padding: 3px 0; }
 
 .legend { position: absolute; right: 12px; bottom: 12px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; font-size: 12px; color: var(--muted); }
 .legend span { display: inline-flex; align-items: center; gap: 6px; margin-right: 12px; }
+.legend.purity { left: 12px; right: auto; }
+.legend.purity b, .purity-tag b { font-weight: 700; }
+.purity-pure b { color: var(--ok); }
+.purity-logging-only b { color: var(--accent); }
+.purity-effectful b { color: var(--warn); }
+.purity-unknown b { color: var(--muted); }
 .legend i { display: inline-block; width: 18px; height: 0; border-top: 2px solid var(--edge); }
 .legend i.cross { border-top: 2px dashed var(--edge-cross); }
 .legend i.between { border-top: 3px solid var(--edge-cross); opacity: 0.7; }

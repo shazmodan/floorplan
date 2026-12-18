@@ -153,6 +153,36 @@
   var entryById = by(D.entryPoints, "id");
   var traceByEntry = by(D.traces, "entryPointId");
   var unitsByProject = groupBy(D.units, "projectId");
+  var purityByUnit = by(D.purity || [], "unit");
+
+  // ---------- Purity ----------
+  // Each purity has a glyph as well as a colour, so the graph does not rely on colour alone (plan section 12).
+  var PURITY = {
+    "pure": { glyph: "○", label: "Pure", note: "no effects, log calls or unresolved calls" },
+    "logging-only": { glyph: "◔", label: "Logging only", note: "its only effects are log calls" },
+    "unknown": { glyph: "?", label: "Unknown", note: "calls an abstract member with no implementation found" },
+    "effectful": { glyph: "●", label: "Effectful", note: "has effects, itself or through code it calls" }
+  };
+  var PURITY_ORDER = ["pure", "logging-only", "unknown", "effectful"];
+  function purityOf(id) { var p = purityByUnit[id]; return p ? known(PURITY, p.purity) : null; }
+  // A node drawn for several units (a cycle) shows the least pure of them.
+  function worstPurity(ids) {
+    return ids.map(purityOf).filter(Boolean).sort(function (a, b) { return PURITY_ORDER.indexOf(b) - PURITY_ORDER.indexOf(a); })[0] || null;
+  }
+  function purityTag(p) { return el("span", { class: "tag purity-tag purity-" + p }, el("b", null, PURITY[p].glyph), " " + PURITY[p].label); }
+  // A unit's purity and effects, each effect direct or with the unit it comes through.
+  function purityBlock(id, heading) {
+    var p = purityOf(id), entry = purityByUnit[id];
+    if (!p) return null;
+    return [
+      el(heading, null, "Purity"),
+      el("p", null, purityTag(p), el("span", { class: "muted" }, " " + PURITY[p].note)),
+      entry.effects.length ? el("ul", { class: "plain" }, entry.effects.map(function (e) {
+        return el("li", null, el("span", { class: "tag" }, CATEGORY_LABEL[e.category] || e.category), " ",
+          e.direct ? el("span", { class: "muted" }, "direct") : [el("span", { class: "muted" }, "via "), unitLink(e.via)]);
+      })) : null
+    ];
+  }
 
   // A unit's full name; the global namespace has none and is shown by its label.
   function fullName(u) { return u.name || u.displayName; }
@@ -1457,8 +1487,10 @@
         var badge = (entries ? "→" + entries : "") + (entries && exits ? " " : "") + (exits ? exits + "→" : "");
         var spot = badge ? badgeSpot(n, badge) : null;
         var select = function () { selectUnit(ids[0]); };
-        var node = svg("g", { class: "g-node" + (n.members.length ? " group" : ""), tabindex: "0", role: "button",
-          "aria-label": kindLabel(u.kind) + " " + ids.map(unitName).join(", "),
+        var purity = worstPurity(ids);
+        if (purity) label = PURITY[purity].glyph + " " + label;
+        var node = svg("g", { class: "g-node" + (n.members.length ? " group" : "") + (purity ? " purity-" + purity : ""), tabindex: "0", role: "button",
+          "aria-label": kindLabel(u.kind) + " " + ids.map(unitName).join(", ") + (purity ? ", " + PURITY[purity].label.toLowerCase() : ""),
           on: {
             click: select,
             dblclick: function () { location.hash = "#/unit/" + enc(ids[0]); },
@@ -1471,7 +1503,7 @@
           svg("rect", { x: n.x, y: n.y, width: n.width, height: n.height, rx: 6 }),
           svg("text", { x: n.x + n.width / 2, y: n.y + n.height / 2 + 4, "text-anchor": "middle", text: nodeText(label, n.width) }),
           spot ? svg("text", { class: "badge", x: spot.x, y: spot.y, "text-anchor": spot.anchor, text: badge }) : null,
-          svg("title", { text: ids.map(unitName).join("\n") + (entries ? "\n" + plural(entries, "entry point") : "") + (exits ? "\n" + plural(exits, "exit point") : "") }));
+          svg("title", { text: ids.map(unitName).join("\n") + (purity ? "\n" + PURITY[purity].label : "") + (entries ? "\n" + plural(entries, "entry point") : "") + (exits ? "\n" + plural(exits, "exit point") : "") }));
         ids.forEach(function (i) { nodeEls[i] = node; });
         nodesLayer.appendChild(node);
       });
@@ -1559,6 +1591,7 @@
         el("h3", null, fullName(u)),
         el("div", { class: "muted" }, kindLabel(u.kind), " in ", projectName(u.projectId), u.location ? [" · ", locEl(u.location)] : ""),
         el("p", null, el("a", { href: "#/unit/" + enc(u.id) }, "Open details")),
+        purityBlock(u.id, "h4"),
         el("h4", null, "Depends on (" + out.length + ")"),
         out.length ? el("ul", { class: "plain" }, out.slice(0, 12).map(function (d) { return el("li", null, unitLink(d.toUnit), el("span", { class: "muted" }, " ×" + d.weight)); })) : el("div", { class: "muted" }, "Nothing"),
         el("h4", null, "Used by (" + inc.length + ")"),
@@ -1611,6 +1644,14 @@
     host.appendChild(el("div", { class: "legend", "aria-hidden": "true" },
       el("span", null, el("i"), "within project"), el("span", null, el("i", { class: "between" }), "between projects"),
       el("span", null, el("i", { class: "dep" }), "depends on"), el("span", null, el("i", { class: "dnt" }), "used by")));
+    if (D.purity && D.purity.length) {
+      var purityCount = {};
+      D.purity.forEach(function (x) { var k = known(PURITY, x.purity); purityCount[k] = (purityCount[k] || 0) + 1; });
+      host.appendChild(el("div", { class: "legend purity", role: "group", "aria-label": "Purity" },
+        PURITY_ORDER.map(function (k) {
+          return el("span", { class: "purity-" + k, title: PURITY[k].note }, el("b", null, PURITY[k].glyph), PURITY[k].label + " (" + (purityCount[k] || 0) + ")");
+        })));
+    }
     main.appendChild(page);
     redraw();
     if (focusProject && (boxOf[focusProject] || detachedOf[focusProject])) { var b = boxOf[focusProject] || detachedOf[focusProject]; canvas.focus(b.x, b.y, b.width, b.height); }
@@ -1864,6 +1905,7 @@
         u.location ? [" · ", el("span", { class: "mono", title: u.location.file }, locEl(u.location))] : null,
         u.parent ? [" · inside ", unitLink(u.parent)] : null),
       p.supportLevel === "limited" ? el("div", { class: "notice warning" }, "This project's language has limited support. It is shown as a single node and every effect found in it is attributed to the project as a whole.") : null,
+      purityBlock(u.id, "h2"),
       children.length ? [el("h2", null, "Contains"), el("ul", null, children.map(function (c) { return el("li", null, unitLink(c.id)); }))] : null,
       (u.types || []).length ? [el("h2", null, "Types (" + u.types.length + ")"), el("p", { class: "mono unit-types" }, u.types.join(", "))] : null,
       el("h2", null, "Depends on (" + out.length + ")"), depTable(out, "toUnit"),

@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "Floorplan analysis model, schema version 5",
+  "title": "Floorplan analysis model, schema version 6",
   "$ref": "#/$defs/AnalysisModel",
   "$defs": {
     "AnalysisModel": {
@@ -8,7 +8,7 @@
       "properties": {
         "schemaVersion": {
           "type": "integer",
-          "const": 5
+          "const": 6
         },
         "toolVersion": {
           "type": "string"
@@ -61,6 +61,12 @@
             "$ref": "#/$defs/Trace"
           }
         },
+        "purity": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/UnitPurity"
+          }
+        },
         "layout": {
           "$ref": "#/$defs/Layout"
         },
@@ -89,6 +95,7 @@
         "entryPoints",
         "exitPoints",
         "traces",
+        "purity",
         "layout",
         "presentation",
         "architecture",
@@ -1016,6 +1023,14 @@
         "projectReferences"
       ]
     },
+    "Purity": {
+      "enum": [
+        "pure",
+        "logging-only",
+        "effectful",
+        "unknown"
+      ]
+    },
     "RequestPart": {
       "enum": [
         "method",
@@ -1116,6 +1131,31 @@
         "weight"
       ]
     },
+    "UnitEffect": {
+      "type": "object",
+      "properties": {
+        "category": {
+          "$ref": "#/$defs/EffectCategory"
+        },
+        "direct": {
+          "type": "boolean"
+        },
+        "via": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "category",
+        "direct"
+      ]
+    },
     "UnitKind": {
       "enum": [
         "module",
@@ -1123,6 +1163,28 @@
         "type",
         "folder",
         "project"
+      ]
+    },
+    "UnitPurity": {
+      "type": "object",
+      "properties": {
+        "unit": {
+          "type": "string"
+        },
+        "purity": {
+          "$ref": "#/$defs/Purity"
+        },
+        "effects": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/UnitEffect"
+          }
+        }
+      },
+      "required": [
+        "unit",
+        "purity",
+        "effects"
       ]
     }
   }

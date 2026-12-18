@@ -13,7 +13,9 @@ type EffectResult =
     { ExitPoints: ExitPoint list
       Diagnostics: Diagnostic list
       /// The catalog used for each project, by project id.
-      Catalogs: Map<string, CatalogChoice> }
+      Catalogs: Map<string, CatalogChoice>
+      /// Every unit's purity.
+      Purity: UnitPurity list }
 
 /// A segment of a payload origin (`Values.Segment`): text, an argument (with a member path), or unknown when
 /// neither is set.
@@ -873,11 +875,15 @@ let exitPoints (program: Program) (input: AnalysisInput) : EffectResult =
 
             ExitPoints.analyze ctx assembly)
 
-    let found =
+    let numbered =
         perProject
-        |> List.collect fst
+        |> List.collect (fun (f, _, _) -> f)
         |> List.sortBy (fun f -> f.SortKey)
-        |> List.mapi (fun i f -> { f.ExitPoint with Id = $"exit-{i + 1}" })
+        |> List.mapi (fun i f -> { f.ExitPoint with Id = $"exit-{i + 1}" }, f.Logged)
+
+    let found = numbered |> List.map fst
+    let logged = numbered |> List.filter snd |> List.map (fun (x, _) -> x.Id) |> Set.ofList
+    let facts = perProject |> List.collect (fun (_, _, f) -> f)
 
     let catalogs =
         input.Projects |> List.map (fun p -> p.ProjectId, program.CatalogFor p) |> Map.ofList
@@ -906,5 +912,6 @@ let exitPoints (program: Program) (input: AnalysisInput) : EffectResult =
               Location = None })
 
     { ExitPoints = found
-      Diagnostics = fallback @ missing @ program.ConfiguredDiagnostics @ (perProject |> List.collect snd |> List.distinct)
-      Catalogs = catalogs }
+      Diagnostics = fallback @ missing @ program.ConfiguredDiagnostics @ (perProject |> List.collect (fun (_, d, _) -> d) |> List.distinct)
+      Catalogs = catalogs
+      Purity = Purity.classify input.Units facts found logged }
