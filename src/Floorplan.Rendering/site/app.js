@@ -59,6 +59,8 @@
       if (v === null || v === undefined || v === false) return;
       if (k === "on") Object.keys(v).forEach(function (e) { node.addEventListener(e, v[e]); });
       else if (k === "text") node.textContent = v;
+      // Through the CSSOM: the Content-Security-Policy refuses style attributes.
+      else if (k === "style") node.style.cssText = v;
       else node.setAttribute(k, v === true ? "" : v);
     });
   }

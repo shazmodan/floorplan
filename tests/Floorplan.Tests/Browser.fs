@@ -18,8 +18,19 @@ let private candidates =
 let find () =
     candidates |> List.tryFind (fun c -> not (String.IsNullOrEmpty c) && File.Exists c)
 
-/// The DOM of the page at file `path` (with an optional #hash) after load.
-let dumpDom (browser: string) (path: string) (hash: string) =
+/// What loading a page showed: its DOM after scripts ran, what the page itself logged to the console (CSP
+/// violations, errors, console calls; not the browser's own extensions), and whether it finished. A dialog
+/// (alert, confirm, prompt) blocks a headless browser, so a page that opened one does not finish.
+type PageLoad =
+    { Dom: string
+      Console: string list
+      Completed: bool }
+
+let private consoleLine =
+    System.Text.RegularExpressions.Regex(@":CONSOLE(?:\(\d+\))?:?\d*\]\s*(.*), source: (file:[^\s]*)")
+
+/// Load the page at file `path` (with an optional #hash or ?query), waiting at most `timeoutMs`.
+let load (browser: string) (path: string) (hash: string) (timeoutMs: int) =
     let url = Uri(Path.GetFullPath path).AbsoluteUri + hash
     let profile = Path.Combine(Path.GetTempPath(), "floorplan-browser-" + string (Guid.NewGuid()))
 
@@ -31,6 +42,9 @@ let dumpDom (browser: string) (path: string) (hash: string) =
           "--disable-gpu"
           "--no-first-run"
           "--no-sandbox"
+          "--disable-extensions"
+          "--enable-logging=stderr"
+          "--v=0"
           $"--user-data-dir={profile}"
           "--virtual-time-budget=3000"
           "--dump-dom"
@@ -39,10 +53,25 @@ let dumpDom (browser: string) (path: string) (hash: string) =
 
     use p = Process.Start info
     let output = p.StandardOutput.ReadToEndAsync()
-    p.StandardError.ReadToEndAsync() |> ignore
+    let errors = p.StandardError.ReadToEndAsync()
+    let completed = p.WaitForExit timeoutMs
 
-    if not (p.WaitForExit 60000) then
+    if not completed then
         p.Kill true
+        p.WaitForExit()
 
     try Directory.Delete(profile, true) with _ -> ()
-    output.Result
+
+    let console =
+        errors.Result.Split('\n')
+        |> Array.choose (fun line ->
+            let m = consoleLine.Match line
+            if m.Success then Some(m.Groups[1].Value.Trim()) else None)
+        |> List.ofArray
+
+    { Dom = (if completed then output.Result else "")
+      Console = console
+      Completed = completed }
+
+/// The DOM of the page at file `path` (with an optional #hash) after load.
+let dumpDom (browser: string) (path: string) (hash: string) = (load browser path hash 60000).Dom

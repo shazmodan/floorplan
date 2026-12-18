@@ -258,6 +258,46 @@ let tests =
                   try Directory.Delete(dir, true) with _ -> ()
           }
 
+          test "the landscape's folder and single file escape hostile strings and carry the Content-Security-Policy" {
+              let _, outcome = landscapeRun.Force()
+              let hostile = { outcome.Landscape with Name = SiteChecks.hostile + " \u2028\u2029 & zq" }
+              let model = RenderingTests.hostileModel.Force()
+              let dir = Path.Combine(Path.GetTempPath(), "floorplan-landscape-hostile-" + string (Guid.NewGuid()))
+
+              try
+                  let folder = Path.Combine(dir, "folder")
+                  let index = Floorplan.Rendering.WebsiteRenderer.renderLandscape hostile folder
+                  SiteChecks.checkPolicy (File.ReadAllText index)
+
+                  let site =
+                      SiteChecks.filesUnder folder
+                      |> List.filter (fun (name, _) -> [ ".html"; ".js"; ".css" ] |> List.contains (Path.GetExtension name))
+
+                  SiteChecks.checkEscaped site "& zq" "\\u2028\\u2029 \\u0026 zq"
+
+                  for name in [ "index.html"; "app.js"; "app.css" ] do
+                      Expect.isEmpty (SiteChecks.externalUrls (File.ReadAllText(Path.Combine(folder, name)))) name
+
+                  match Floorplan.Rendering.WebsiteRenderer.renderLandscapeFile hostile [ "orders", model ] (Path.Combine(dir, "one.html")) Floorplan.Rendering.WebsiteRenderer.singleFileLimit with
+                  | Error e -> failtest e
+                  | Ok file ->
+                      let html = File.ReadAllText file
+                      SiteChecks.checkPolicy html
+                      SiteChecks.checkEscaped [ "one.html", html ] "& zq" "\\u2028\\u2029 \\u0026 zq"
+
+                      match Browser.find () with
+                      | None -> ()
+                      | Some browser ->
+                          for query in [ "#/solutions"; "?solution=orders#/units" ] do
+                              let load = Browser.load browser file query 30000
+                              Expect.isTrue load.Completed $"{query}: the page finished, so no dialog opened"
+                              Expect.isEmpty load.Console $"{query}: no console errors or CSP violations: %A{load.Console}"
+                              Expect.stringContains load.Dom SiteChecks.hostileAsText $"{query}: the hostile text is visible as text"
+                              Expect.isFalse (load.Dom.Contains "<img") $"{query}: no element was made from it"
+              finally
+                  try Directory.Delete(dir, true) with _ -> ()
+          }
+
           test "--single-file is refused, with the size, for a landscape larger than one file is allowed" {
               let _, outcome = landscapeRun.Force()
               let dir = Path.Combine(Path.GetTempPath(), "floorplan-landscape-large-" + string (Guid.NewGuid()))
