@@ -1649,7 +1649,7 @@
     host.appendChild(el("div", { class: "legend", "aria-hidden": "true" },
       el("span", null, el("i"), "within project"), el("span", null, el("i", { class: "between" }), "between projects"),
       el("span", null, el("i", { class: "dep" }), "depends on"), el("span", null, el("i", { class: "dnt" }), "used by")));
-    if (D.purity && D.purity.length) {
+    if (Array.isArray(D.purity) && D.purity.length) {
       var purityCount = {};
       D.purity.forEach(function (x) { var k = known(PURITY, x && x.purity); purityCount[k] = (purityCount[k] || 0) + 1; });
       host.appendChild(el("div", { class: "legend purity", role: "group", "aria-label": "Purity" },
