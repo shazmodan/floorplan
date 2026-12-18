@@ -42,18 +42,21 @@ let routingTests =
               Golden.check "frameworks.entry-points.txt" (EntryPointTests.render (frameworksModel.Force()))
           }
 
-          test "every framework route is found by following the framework, high when complete" {
+          test "framework routes: endpoint registrations high, routing followed through a framework's code medium" {
               let m = frameworksModel.Force()
 
-              for app in apps do
-                  let es = m.EntryPoints |> List.filter (fun e -> e.ApplicationId = app)
-                  Expect.isNonEmpty es $"{app} has entry points"
+              let expected =
+                  [ "Frameworks.Falco", ("endpoint-routing", Confidence.High)
+                    "Frameworks.Oxpecker", ("endpoint-routing", Confidence.High)
+                    "Frameworks.Giraffe", ("framework-routing", Confidence.Medium)
+                    "Frameworks.Saturn", ("framework-routing", Confidence.Medium) ]
+
+              for app, (detector, confidence) in expected do
+                  let es = m.EntryPoints |> List.filter (fun e -> e.ApplicationId = app && e.Completeness = Completeness.Complete)
+                  Expect.isNonEmpty es $"{app} has complete routes"
 
                   for e in es do
-                      Expect.contains [ "framework-routing"; "endpoint-routing" ] e.Detector $"{app} {e.HandlerMember}: detector"
-
-                      if e.Completeness = Completeness.Complete then
-                          Expect.equal e.Confidence Confidence.High $"{app} {e.HandlerMember}: complete route is high"
+                      Expect.equal (e.Detector, e.Confidence) (detector, confidence) $"{app} {e.HandlerMember}"
           }
 
           test "golden: framework fixtures on net10.0 give the net8.0 results" {

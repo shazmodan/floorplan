@@ -16,9 +16,13 @@ Floorplan's code: frameworks are described by catalog rules or followed by runni
 | medium | The handler is certain but the route is partial (a prefix from a caller, a pattern parameter Floorplan could not read), or the routing was recovered from code rather than read from a registration. |
 | low | The handler was found but nothing about how it is reached could be resolved. |
 
-`confidenceOf` in `src/Floorplan.Analysis/EntryPointAnalysis.fs` is the rule: completeness gives high, medium or
-low, and the two detectors that recover routing from code (`route-literal`, `route-table`) are never high,
-because the checks they read may be something other than routing.
+`confidenceOf` in `src/Floorplan.Analysis/EntryPointAnalysis.fs` is the rule:
+
+- `main` and `hosted-service` read the program's structure: always high.
+- `route-literal`, `route-table` and `framework-routing` recover routing from code (comparisons of request data, a
+  lookup table, a request delegate's own code run symbolically): at most medium, because the checks may be something
+  other than routing and a symbolic run may mis-follow a library. A `route-literal` entry with no HTTP method is low.
+- Every other detector: high with a complete route, medium with a partial one, low with none.
 
 ## Detectors
 
@@ -31,15 +35,15 @@ because the checks they read may be something other than routing.
 | `signalr-hub` | Public methods of hubs mapped by `MapHub<T>(pattern)`. The route is partial: the invocation's target, not the HTTP method, picks the method. | medium |
 | `wcf` | `[OperationContract]` methods of services a CoreWCF host exposes, at their action. | high |
 | `grpc` | Methods a gRPC service mapped by `MapGrpcService<T>()` overrides, at `POST /{service}/{method}`. | high |
-| `hosted-service` | `StartAsync`/`ExecuteAsync` of services registered with `AddHostedService<T>()`, and other background types a catalog rule names. | high |
+| `hosted-service` | `StartAsync`/`ExecuteAsync` of services registered with `AddHostedService<T>()`, and other background types a catalog rule names (Quartz jobs, Hangfire recurring jobs, channel readers). | high |
 | `message-consumer` | `Consume` of consumers a bus registers (`AddConsumer<T>()`), at the message type. | high |
 | `message-handler` | Delegates added to a messaging client's receive event (`consumer.Received += handler`), at the queue when it can be read. | high; low without a queue |
 | `topic-subscription` | Methods with a topic subscription attribute (`[Topic("pubsub", "orders")]`). | high |
 | `scanned-handlers` | Handlers a library finds by scanning assemblies (mediator handlers, Orleans grains), as the catalog describes. | high |
 | `functions` | Azure Functions (`[Function]`, `[FunctionName]`) with their trigger: HTTP route and methods, queue or schedule. | high |
 | `route-table` | Handlers looked up in a table keyed by request data (a dictionary of path to handler). | medium |
-| `route-literal` | Handlers called on a branch that request data decides (`if ctx.Request.Path = "/orders" then ...`): the route is recovered from the comparisons. This is the "route literal" detector of plan §10. | medium; low when unresolved |
-| `framework-routing` | Routing inside the code of a request delegate handed to the platform (`Run`, a framework's middleware), found by running the request pipeline symbolically: Giraffe, Saturn and Oxpecker routes composed from function values. | high when the run completes the route |
+| `route-literal` | Handlers called on a branch that request data decides (`if ctx.Request.Path = "/orders" then ...`): the route is recovered from the comparisons. This is the "route literal" detector of plan §10. | medium; low without an HTTP method or route |
+| `framework-routing` | Routing inside the code of a request delegate handed to the platform (`Run`, a framework's middleware), found by running the request pipeline symbolically: Giraffe and Saturn routes composed from function values. (Falco and Oxpecker map ASP.NET Core endpoints, so their routes are `endpoint-routing`.) | medium; low when unresolved |
 | `main` | The process start, when nothing else starts the application: a command-line tool or batch job. | high |
 
 ## Known misses

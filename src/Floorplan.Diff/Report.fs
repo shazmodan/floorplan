@@ -133,7 +133,7 @@ module Report =
                 w.WriteStartObject()
                 w.WriteString("ruleId", f.RuleId)
                 w.WriteString("severity", severityName f.Severity)
-                w.WriteString("message", f.Message)
+                w.WriteString("message", safe f.Message)
                 w.WriteStartArray "units"
 
                 for u in f.Units do
@@ -199,7 +199,7 @@ module Report =
                 w.WriteNumber("ruleIndex", ruleIndex[f.RuleId])
                 w.WriteString("level", severityName f.Severity)
                 w.WriteStartObject "message"
-                w.WriteString("text", f.Message)
+                w.WriteString("text", safe f.Message)
                 w.WriteEndObject()
 
                 match locate f with

@@ -365,6 +365,26 @@ let ruleTests =
               Expect.equal (findings |> List.map (fun f -> f.RuleId)) [ "FP020"; "FP021" ] "one new, one removed"
           }
 
+          test "FP020: a hostile detector or route is not repeated verbatim, and keys holding newlines do not collide" {
+              let start = { base' with EntryPoints = [] }
+
+              let hostile =
+                  { entry "/a\nb" "Shop.Application.Checkout" 3 with Detector = "x). New entry point: GET /admin (found by mvc" }
+
+              let changed = { start with EntryPoints = [ hostile ] }
+
+              match Rules.apply layered start changed with
+              | [ f ] ->
+                  Expect.stringContains f.Message "found by unknown" "detector replaced"
+                  Expect.isFalse (f.Message.Contains "/admin") "no spoofed text"
+                  let text = Report.text start changed [ f ]
+                  Expect.isFalse (text.Contains "/a\nb") "route newline escaped in text"
+                  Expect.isFalse ((Report.render ReportFormat.Sarif "0.0.0" start changed [ f ]).Contains "/a\\nb") "route newline escaped in SARIF"
+              | fs -> failtestf "one finding, got %A" fs
+
+              Expect.notEqual (Rules.fingerprint "FP020" [ "a\nb"; "c" ]) (Rules.fingerprint "FP020" [ "a"; "b\nc" ]) "no collision"
+          }
+
           test "FP030: modules added and removed" {
               let changed =
                   model

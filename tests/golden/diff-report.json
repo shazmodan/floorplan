@@ -9,7 +9,7 @@
         "App:Shop.Infrastructure.Db"
       ],
       "path": "src/Shop/Domain/Orders.fs",
-      "fingerprint": "c9f4cf0d6012cdab98fffed287f4e031"
+      "fingerprint": "51f61e577ebc8e46f28b1e990cfb5fa7"
     },
     {
       "ruleId": "FP012",
@@ -20,7 +20,7 @@
         "App:Shop.Infrastructure.Db"
       ],
       "path": "src/Shop/Domain/Orders.fs",
-      "fingerprint": "21b7062d4024f49be33e1d483c45d0c3"
+      "fingerprint": "f9f132c91d10be6095d0f03166892f58"
     }
   ],
   "errors": 1,

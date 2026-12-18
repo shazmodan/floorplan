@@ -142,25 +142,35 @@ module Detector =
         [ EndpointRouting; Mvc; RazorPages; RazorComponents; SignalRHub; Wcf; Grpc; HostedService; MessageConsumer
           MessageHandler; TopicSubscription; ScannedHandlers; Functions; RouteTable; RouteLiteral; FrameworkRouting; Main ]
 
-/// How sure a detection is (docs/entry-points.md): a detector that reads a registration, an attribute or a type's
-/// structure is high with a complete route, medium with a partial one and low with none it could resolve. Routing
-/// recovered from the checks code makes on request data (route-literal) or from a lookup table (route-table) is
-/// at most medium: the checks may be something else than routing.
-let confidenceOf (detector: string) (completeness: Completeness) =
+/// How sure a detection is (docs/entry-points.md, plan §10 "honest confidence").
+/// - `main` and `hosted-service` read the program's structure (its entry point, a registered service type): high,
+///   whatever address the entry point has.
+/// - Routing recovered from code rather than read from a registration is at most medium: `route-literal` (comparisons
+///   of request data with literals), `route-table` (a lookup table) and `framework-routing` (a request delegate's own
+///   code, run symbolically): the checks may be something else than routing, and the run may mis-follow a library.
+///   A `route-literal` entry with no HTTP method is low (plan §10: no verb, low).
+/// - Every other detector reads a registration, an attribute or a type's structure: high with a complete route,
+///   medium with a partial one, low with none it could resolve.
+let confidenceOf (detector: string) (completeness: Completeness) (httpMethod: string option) =
     let byRoute =
         match completeness with
         | Completeness.Complete -> Confidence.High
         | Completeness.Partial -> Confidence.Medium
         | Completeness.Unresolved -> Confidence.Low
 
+    let capped = if byRoute = Confidence.High then Confidence.Medium else byRoute
+
     match detector with
-    | Detector.RouteLiteral
-    | Detector.RouteTable -> if byRoute = Confidence.High then Confidence.Medium else byRoute
+    | Detector.Main
+    | Detector.HostedService -> Confidence.High
+    | Detector.RouteLiteral -> if httpMethod.IsNone then Confidence.Low else capped
+    | Detector.RouteTable
+    | Detector.FrameworkRouting -> capped
     | _ -> byRoute
 
 /// The entry points with the detector that found them and its confidence.
 let private detected (detector: string) (es: EntryPoint list) =
-    es |> List.map (fun e -> { e with Detector = detector; Confidence = confidenceOf detector e.Completeness })
+    es |> List.map (fun e -> { e with Detector = detector; Confidence = confidenceOf detector e.Completeness e.HttpMethod })
 
 let private sortKey (e: EntryPoint) =
     e.ApplicationId, defaultArg e.Route "~", defaultArg e.HttpMethod "", e.HandlerMember

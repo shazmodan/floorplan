@@ -63,7 +63,9 @@ module Rules =
 
     /// The fingerprint of a finding: SHA-256 of the rule and its keys, in hex (32 characters).
     let fingerprint (ruleId: string) (keys: string list) =
-        let bytes = Encoding.UTF8.GetBytes(String.concat "\n" (ruleId :: keys))
+        // Each part is prefixed with its length, so no two key lists give the same input (a key may hold "\n").
+        let input = (ruleId :: keys) |> List.map (fun k -> $"{k.Length}:{k}") |> String.concat ""
+        let bytes = Encoding.UTF8.GetBytes input
         Convert.ToHexString(SHA256.HashData bytes).Substring(0, 32).ToLowerInvariant()
 
     let private finding ruleId message (units: string list) (keys: string list) =
@@ -296,6 +298,11 @@ module Rules =
 
             $"{what} in {e.ApplicationId}, handled by {nameOf e.HandlerUnit}"
 
+        // A detector is a short lower-case name (docs/entry-points.md); anything else in a hand-written model is not
+        // repeated in the report.
+        let detectorName (d: string) =
+            if System.Text.RegularExpressions.Regex.IsMatch(d, "^[a-z][a-z0-9-]{0,39}$") then d else "unknown"
+
         let oldEntries = oldModel.EntryPoints |> List.map (fun e -> entryKey e, e) |> Map.ofList
         let newEntries = newModel.EntryPoints |> List.map (fun e -> entryKey e, e) |> Map.ofList
 
@@ -305,7 +312,7 @@ module Rules =
                       yield
                           finding
                               "FP020"
-                              $"New entry point: {entryText e} (found by {e.Detector}, {Json.unionName e.Confidence} confidence)."
+                              $"New entry point: {entryText e} (found by {detectorName e.Detector}, {Json.unionName e.Confidence} confidence)."
                               [ e.HandlerUnit ]
                               key ]
 
