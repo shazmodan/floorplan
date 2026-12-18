@@ -1,8 +1,17 @@
 # Progress — floorplan
 
 ## Current
-Milestone: B — Model and CLI
-Status: not started
+Milestone: B — Model and CLI (branch feature/model-schema-and-render)
+Status: implementing
+
+Plan for B:
+- B.1 `Json.tryDeserialize`: reads `schemaVersion` first; another major (or no number, or bad JSON) → a readable error, never an exception. Tests in ModelTests.
+- B.2 `Floorplan.Model/Schema.fs`: JSON Schema (2020-12) generated from the model's types; `schemas/floorplan-model.schema.json` committed and tested equal; `floorplan schema` prints it. Tests: committed = generated; a fixture's model validates (JsonSchema.Net, tests only).
+- B.3 Round-trip property (Expecto.FsCheck, 200 cases): serialize → deserialize → serialize is byte-identical, and each validates against the schema.
+- B.4 `floorplan render <model.json> -o <dir> [--single-file] [--source-url https://…]`: exit 2 on tool errors (§10). `Presentation.SourceUrl`; only absolute `https:` URLs without credentials; the viewer links a location under the solution's folder to `<prefix><relative path>#L<line>`, built with `URL` and checked for `https:` again. Tests: CLI parse, render end to end, http/javascript prefixes refused, browser test of the link.
+- B.5 `--restore` on analyze (ADR-003: floorplan already always restores; the flag is accepted for plan 03's CLI and documented).
+
+Done on the branch (self-check below): B.1–B.5 implemented, ADR-003 written, README updated.
 
 ## Milestones (plan 03 folded in by ADR-001)
 - [x] M0 — Adopt plan 03 (merged 2026-12-18): docs/plan.md, workflow copy, CLAUDE.md, PROGRESS.md, DECISIONS.md (ADR-001)

@@ -84,6 +84,30 @@
   function fileName(path) { return path ? path.split(/[\\/]/).pop() : ""; }
   function loc(l) { return l ? fileName(l.file) + ":" + l.startLine : ""; }
   function enc(s) { return encodeURIComponent(s); }
+  // Source links (render --source-url, plan section 5): a location under the solution's folder links to the prefix
+  // and the file's path relative to that folder, at its line. The prefix is model data: only an https: URL links.
+  var SOURCE_ROOT = (function () {
+    var p = String((D.solution && D.solution.path) || "").replace(/\\/g, "/");
+    return p.indexOf("/") < 0 ? "" : p.slice(0, p.lastIndexOf("/") + 1);
+  })();
+  function codeLink(l) {
+    var prefix = D.presentation && D.presentation.sourceUrl;
+    if (typeof prefix !== "string" || !prefix || !l || typeof l.file !== "string" || !SOURCE_ROOT) return null;
+    var file = l.file.replace(/\\/g, "/");
+    if (file.slice(0, SOURCE_ROOT.length).toLowerCase() !== SOURCE_ROOT.toLowerCase()) return null;
+    var parts = file.slice(SOURCE_ROOT.length).split("/");
+    if (parts.some(function (s) { return s === "" || s === "." || s === ".."; })) return null;
+    var line = Math.floor(Number(l.startLine));
+    var url;
+    try { url = new URL(prefix.replace(/\/?$/, "/") + parts.map(enc).join("/") + (line > 0 ? "#L" + line : "")); } catch (e) { return null; }
+    return url.protocol === "https:" ? url.href : null;
+  }
+  // A location as text, or as a link to the source when there is one.
+  function locEl(l) {
+    if (!l) return "";
+    var href = codeLink(l);
+    return href ? el("a", { href: href, rel: "noopener noreferrer", target: "_blank", title: l.file }, loc(l)) : loc(l);
+  }
   // A page of a solution's site (slug), or of the landscape's (null). Written as one file (--single-file), the
   // landscape holds every site, each opened as the file with ?solution=<slug>; otherwise solutions/<slug>/ holds one.
   function siteHref(slug, hash) {
@@ -1530,7 +1554,7 @@
       var inc = (depsTo[selected] || []).slice().sort(function (a, b) { return b.weight - a.weight; });
       append(side, [
         el("h3", null, fullName(u)),
-        el("div", { class: "muted" }, kindLabel(u.kind), " in ", projectName(u.projectId), u.location ? " · " + loc(u.location) : ""),
+        el("div", { class: "muted" }, kindLabel(u.kind), " in ", projectName(u.projectId), u.location ? [" · ", locEl(u.location)] : ""),
         el("p", null, el("a", { href: "#/unit/" + enc(u.id) }, "Open details")),
         el("h4", null, "Depends on (" + out.length + ")"),
         out.length ? el("ul", { class: "plain" }, out.slice(0, 12).map(function (d) { return el("li", null, unitLink(d.toUnit), el("span", { class: "muted" }, " ×" + d.weight)); })) : el("div", { class: "muted" }, "Nothing"),
@@ -1834,7 +1858,7 @@
           ? [" · ", el("a", { href: "#/flow?unit=" + enc(u.id) }, "Show in flow")] : null),
       el("h1", null, fullName(u)),
       el("p", { class: "sub" }, kindLabel(u.kind), " in ", el("a", { href: "#/units?project=" + enc(u.projectId) }, p.name || u.projectId),
-        u.location ? [" · ", el("span", { class: "mono", title: u.location.file }, loc(u.location))] : null,
+        u.location ? [" · ", el("span", { class: "mono", title: u.location.file }, locEl(u.location))] : null,
         u.parent ? [" · inside ", unitLink(u.parent)] : null),
       p.supportLevel === "limited" ? el("div", { class: "notice warning" }, "This project's language has limited support. It is shown as a single node and every effect found in it is attributed to the project as a whole.") : null,
       children.length ? [el("h2", null, "Contains"), el("ul", null, children.map(function (c) { return el("li", null, unitLink(c.id)); }))] : null,
@@ -1937,7 +1961,7 @@
           el("td", { class: "mono" }, x.payload ? (x.payload.value !== null ? x.payload.value : el("span", { class: "muted" }, x.payload.kind)) : el("span", { class: "muted" }, "—")),
           el("td", null, x.viaAssembly || el("span", { class: "muted" }, "direct")),
           el("td", null, el("span", { class: "tag confidence-" + token(x.confidence), title: "How directly the effect was established; long paths through dependencies are low" }, x.confidence)),
-          el("td", { class: "mono" }, loc(x.location)),
+          el("td", { class: "mono" }, locEl(x.location)),
           el("td", null, el("a", { href: "#/evidence/exit:" + enc(x.id) }, "Evidence")));
       }))));
   }
@@ -1995,11 +2019,11 @@
     ]);
     if (kind !== "entry" && item.connection) append(page, el("p", null, "On the connection ", el("code", null, item.connection), ", which " + (item.viaAssembly || "the dependency") + " opens."));
     if (kind === "entry" && item.predicates.length) {
-      append(page, [el("h2", null, "Conditions on the request"), el("ul", null, item.predicates.map(function (p) { return el("li", null, el("code", null, predicateText(p)), p.location ? el("span", { class: "muted" }, " at " + loc(p.location)) : null); }))]);
+      append(page, [el("h2", null, "Conditions on the request"), el("ul", null, item.predicates.map(function (p) { return el("li", null, el("code", null, predicateText(p)), p.location ? el("span", { class: "muted" }, " at ", locEl(p.location)) : null); }))]);
     }
     append(page, el("h2", null, kind === "entry" ? "How the request reaches the handler" : "Call path from user code to the primitive"));
     append(page, item.evidence.steps.length ? el("ol", null, item.evidence.steps.map(function (s) {
-      return el("li", null, s.description, el("div", { class: "muted mono", title: s.member }, readableMember(s.member, false), s.assembly ? " [" + s.assembly + "]" : "", s.location ? " — " + loc(s.location) : ""));
+      return el("li", null, s.description, el("div", { class: "muted mono", title: s.member }, readableMember(s.member, false), s.assembly ? " [" + s.assembly + "]" : "", s.location ? [" — ", locEl(s.location)] : ""));
     })) : el("p", { class: "muted" }, "No steps recorded."));
     if (kind === "entry") {
       var t = traceByEntry[item.id];

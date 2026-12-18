@@ -66,10 +66,25 @@ floorplan analyze <path/to/folder>       a folder of solutions, analyzed as one 
       [--catalog <file>]             additional catalog rules, e.g. an in-house library as a boundary
       [--show <category,...>]        include categories hidden by default (environment, nondeterminism)
       [--no-build]
+      [--restore]                    packages are always restored (by the build, or alone with --no-build)
       [--no-cache]                   do not use the analysis cache
       [--quiet]                      print only errors and the path of the output
       [--silent]                     print nothing; the exit code says how the run went
 ```
+
+```
+floorplan render <model.json>            the website of a model written by --format json
+      [-o|--output <dir>]            default ./floorplan-out (with --single-file, a file)
+      [--single-file]
+      [--source-url <https://...>]   link locations to the source: the solution's folder at a commit,
+                                     e.g. https://github.com/<owner>/<repo>/blob/<commit>/
+floorplan schema                         print the JSON Schema of the model (schemas/floorplan-model.schema.json)
+```
+
+`analyze` builds the solution and loads its projects through MSBuild, which runs the repository's MSBuild targets:
+analyze only code you would build. `render` reads the model as JSON and runs nothing; it treats every string in it
+as untrusted. It refuses a model of another schema version (exit code 2) with a message saying which it reads.
+Source links are made only for files under the solution's folder, and only to an `https:` URL.
 
 The website is plain HTML, CSS and JavaScript with no network access; it opens by double-clicking `index.html`.
 The exit code is 1 when some project could not be analyzed; the others are still reported.
