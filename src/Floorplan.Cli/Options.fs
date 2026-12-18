@@ -23,6 +23,7 @@ type AnalyzeArgs =
     | [<Unique>] Format of OutputFormat
     | Single_File
     | Catalog of file: string
+    | [<Unique>] Config of file: string
     | Show of categories: string
     | No_Build
     | Restore
@@ -48,6 +49,8 @@ type AnalyzeArgs =
             | Format _ -> "output format. Default: site"
             | Single_File -> "write the website as one self-contained HTML file."
             | Catalog _ -> "additional boundary catalog rules (JSON)."
+            | Config _ ->
+                "floorplan.json to read: projects to exclude and catalog files to add. Default: floorplan.json in the solution's folder, if there is one."
             | Show _ -> "show categories hidden by default (comma-separated, e.g. environment,nondeterminism)."
             | No_Build -> "do not build; analyze the assemblies already built."
             | Restore ->
@@ -71,9 +74,31 @@ type RenderArgs =
             | Source_Url _ ->
                 "link locations to the source: an https: URL of the solution's folder at a commit, such as https://github.com/<owner>/<repo>/blob/<commit>/."
 
+/// The formats of `diff`'s report.
+[<RequireQualifiedAccess>]
+type DiffFormat =
+    | Text
+    | Json
+    | Sarif
+
+type DiffArgs =
+    | [<MainCommand; ExactlyOnce>] Models of old: string * ``new``: string
+    | [<Unique>] Format of DiffFormat
+    | [<Unique>] Config of file: string
+    | [<AltCommandLine("-o"); Unique>] Output of file: string
+
+    interface IArgParserTemplate with
+        member a.Usage =
+            match a with
+            | Models _ -> "the old and the new analysis model, as written by analyze --format json (model.json)."
+            | Format _ -> "report format. Default: text"
+            | Config _ -> "floorplan.json with layer rules and pure modules. Default: floorplan.json in the current directory, if there is one."
+            | Output _ -> "write the report to this file. Default: standard output"
+
 type Command =
     | [<CliPrefix(CliPrefix.None)>] Analyze of ParseResults<AnalyzeArgs>
     | [<CliPrefix(CliPrefix.None)>] Render of ParseResults<RenderArgs>
+    | [<CliPrefix(CliPrefix.None)>] Diff of ParseResults<DiffArgs>
     | [<CliPrefix(CliPrefix.None)>] Schema
     | [<CliPrefix(CliPrefix.DoubleDash)>] Version
 
@@ -82,6 +107,7 @@ type Command =
             match c with
             | Analyze _ -> "analyze a solution and write the website or the analysis model."
             | Render _ -> "write the website of an analysis model file; reads JSON only and runs nothing."
+            | Diff _ -> "compare two analysis models: purity, dependencies, layer rules (FP001-FP030). Exit code 1 when a finding is an error."
             | Schema -> "print the JSON Schema of the analysis model."
             | Version -> "print the version."
 
@@ -101,6 +127,8 @@ type AnalyzeOptions =
       Format: OutputFormat
       SingleFile: bool
       Catalogs: string list
+      /// floorplan.json to read, when given; else the one in the solution's folder, if any.
+      Config: string option
       Show: EffectCategory list
       Build: bool
       /// --restore was given; packages are restored either way.
@@ -140,9 +168,10 @@ let toOptions (args: ParseResults<AnalyzeArgs>) : Result<AnalyzeOptions, string>
               IncludeTests = args.Contains Include_Tests
               Framework = args.TryGetResult Framework
               Configuration = args.GetResult(Configuration, defaultValue = "Debug")
-              Format = args.GetResult(Format, defaultValue = Site)
+              Format = args.GetResult(AnalyzeArgs.Format, defaultValue = Site)
               SingleFile = args.Contains AnalyzeArgs.Single_File
               Catalogs = args.GetResults Catalog
+              Config = args.TryGetResult AnalyzeArgs.Config
               Show = categories |> List.choose snd
               Build = not (args.Contains No_Build)
               Restore = args.Contains Restore
@@ -164,6 +193,7 @@ let defaults =
       Format = Site
       SingleFile = false
       Catalogs = []
+      Config = None
       Show = []
       Build = true
       Restore = false
@@ -178,9 +208,25 @@ type RenderOptions =
       SingleFile: bool
       SourceUrl: string option }
 
+type DiffOptions =
+    { Old: string
+      New: string
+      Format: DiffFormat
+      Config: string option
+      Output: string option }
+
+let toDiffOptions (args: ParseResults<DiffArgs>) : DiffOptions =
+    let oldModel, newModel = args.GetResult Models
+
+    { Old = oldModel
+      New = newModel
+      Format = args.GetResult(DiffArgs.Format, defaultValue = DiffFormat.Text)
+      Config = args.TryGetResult DiffArgs.Config
+      Output = args.TryGetResult DiffArgs.Output }
+
 /// The render options as given; `Pipeline.render` validates them (the source URL with SourceUrl.validate).
 let toRenderOptions (args: ParseResults<RenderArgs>) : RenderOptions =
     { Model = args.GetResult Model
-      Output = args.GetResult(Output, defaultValue = "floorplan-out")
+      Output = args.GetResult(RenderArgs.Output, defaultValue = "floorplan-out")
       SingleFile = args.Contains Single_File
       SourceUrl = args.TryGetResult Source_Url }

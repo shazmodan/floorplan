@@ -2,7 +2,7 @@
 
 ## Current
 Milestone: D — Diff and layer rules (§11)
-Status: not started
+Status: implemented on `feature/diff-and-layer-rules` (ADR-005); review pending
 
 ## Milestones (plan 03 folded in by ADR-001)
 - [x] M0 — Adopt plan 03 (merged 2026-12-18): docs/plan.md, workflow copy, CLAUDE.md, PROGRESS.md, DECISIONS.md (ADR-001)

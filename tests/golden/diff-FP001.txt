@@ -1,0 +1,2 @@
+src/Shop/Application/Checkout.fs: warning FP001: Shop.Application.Checkout was logging-only and is now effectful: database (via Shop.Infrastructure.Db).
+0 errors, 1 warning, 0 notes.

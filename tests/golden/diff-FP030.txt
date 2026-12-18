@@ -1,0 +1,3 @@
+src/Shop/Domain/Pricing.fs: note FP030: Module removed: Shop.Domain.Pricing.
+src/Shop/Domain/Refunds.fs: note FP030: Module added: Shop.Domain.Refunds.
+0 errors, 0 warnings, 2 notes.

@@ -55,6 +55,7 @@ let arguments (options: AnalyzeOptions) (solution: string) (output: string) =
     @ joined "--exclude" options.Exclude
     @ joined "--show" (options.Show |> List.map EffectCategory.name)
     @ (options.Catalogs |> List.collect (fun c -> [ "--catalog"; Path.GetFullPath c ]))
+    @ (options.Config |> Option.map (fun c -> [ "--config"; Path.GetFullPath c ]) |> Option.defaultValue [])
     @ flag "--include-tests" options.IncludeTests
     @ flag "--no-build" (not options.Build)
     @ flag "--no-cache" (not options.Cache)

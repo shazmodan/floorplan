@@ -1,0 +1,29 @@
+{
+  "findings": [
+    {
+      "ruleId": "FP010",
+      "severity": "error",
+      "message": "Shop.Domain.Orders (Domain) now depends on Shop.Infrastructure.Db (Infrastructure); Domain may depend on: none.",
+      "units": [
+        "App:Shop.Domain.Orders",
+        "App:Shop.Infrastructure.Db"
+      ],
+      "path": "src/Shop/Domain/Orders.fs",
+      "fingerprint": "c9f4cf0d6012cdab98fffed287f4e031"
+    },
+    {
+      "ruleId": "FP012",
+      "severity": "warning",
+      "message": "These modules now depend on each other in a cycle: Shop.Domain.Orders, Shop.Infrastructure.Db.",
+      "units": [
+        "App:Shop.Domain.Orders",
+        "App:Shop.Infrastructure.Db"
+      ],
+      "path": "src/Shop/Domain/Orders.fs",
+      "fingerprint": "21b7062d4024f49be33e1d483c45d0c3"
+    }
+  ],
+  "errors": 1,
+  "warnings": 1,
+  "notes": 0
+}
