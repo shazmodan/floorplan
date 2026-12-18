@@ -40,6 +40,27 @@ let private tempDir () =
     Directory.CreateDirectory d |> ignore
     d
 
+/// The Shop model with hostile strings in it: a unit named to break out of a script element and run script, and a
+/// solution name with '&', U+2028 and U+2029.
+let hostileModel =
+    lazy
+        (let model = shopModel.Force()
+
+         { model with
+             Solution = { model.Solution with Name = "Shop \u2028\u2029 & zq" }
+             Units =
+                 model.Units
+                 |> List.map (fun u ->
+                     if u.Name = "Shop.Core.Orders" then
+                         { u with Name = SiteChecks.hostile; DisplayName = SiteChecks.hostile }
+                     else
+                         u) })
+
+/// The files of a site that a browser reads, not the Structurizr workspace beside it.
+let private siteFiles (dir: string) =
+    SiteChecks.filesUnder dir
+    |> List.filter (fun (name, _) -> [ ".html"; ".js"; ".css" ] |> List.contains (Path.GetExtension name))
+
 [<Tests>]
 let tests =
     testSequenced
@@ -83,6 +104,113 @@ let tests =
 
               let script = WebsiteRenderer.dataScript model
               Expect.isFalse (script.Contains "</script>") "escaped"
+          }
+
+          test "embedded JSON escapes <, >, &, U+2028 and U+2029, and reads back equal" {
+              let raw = "{\"a\":\"</script>&\u2028\u2029>\"}"
+              let json = WebsiteRenderer.escapeJson raw
+              Expect.equal json "{\"a\":\"\\u003c/script\\u003e\\u0026\\u2028\\u2029\\u003e\"}" "each written as an escape"
+              use doc = System.Text.Json.JsonDocument.Parse json
+              Expect.equal (doc.RootElement.GetProperty("a").GetString()) "</script>&\u2028\u2029>" "reads back"
+          }
+
+          test "the site and the single file write hostile model strings escaped" {
+              let model = hostileModel.Force()
+              let folder = tempDir ()
+              WebsiteRenderer.render model { Path = folder; SingleFile = false } |> ignore
+              SiteChecks.checkEscaped (siteFiles folder) "& zq" "Shop \\u2028\\u2029 \\u0026 zq"
+
+              let single = tempDir ()
+              WebsiteRenderer.render model { Path = single; SingleFile = true } |> ignore
+              SiteChecks.checkEscaped (siteFiles single) "& zq" "Shop \\u2028\\u2029 \\u0026 zq"
+          }
+
+          test "every page carries the Content-Security-Policy: the plan's, or its inline parts' hashes in one file" {
+              let folder = tempDir ()
+              let index = WebsiteRenderer.render (shopModel.Force()) { Path = folder; SingleFile = false }
+              let html = File.ReadAllText index
+              Expect.stringContains html $"content=\"{SiteChecks.sitePolicy}\"" "the plan's policy, with base-uri and form-action"
+              SiteChecks.checkPolicy html
+
+              let single = WebsiteRenderer.render (shopModel.Force()) { Path = tempDir (); SingleFile = true }
+              SiteChecks.checkPolicy (File.ReadAllText single)
+          }
+
+          test "no external URLs anywhere in the generated site" {
+              for singleFile in [ false; true ] do
+                  let dir = tempDir ()
+                  WebsiteRenderer.render (shopModel.Force()) { Path = dir; SingleFile = singleFile } |> ignore
+
+                  for name, text in SiteChecks.filesUnder dir do
+                      Expect.isEmpty (SiteChecks.externalUrls text) $"{name} (single file: {singleFile})"
+          }
+
+          test "the browser harness sees a dialog and what a page logs" {
+              match Browser.find () with
+              | None -> SiteChecks.noBrowser ()
+              | Some browser ->
+                  let dir = tempDir ()
+                  let page = Path.Combine(dir, "probe.html")
+                  File.WriteAllText(page, "<!doctype html><title>probe</title><script src=\"probe.js\"></script>")
+                  File.WriteAllText(Path.Combine(dir, "probe.js"), "console.error('probe-logged'); alert(1);")
+                  let load = Browser.load browser page "" 15000
+                  Expect.isFalse load.Completed "a dialog keeps the page from finishing"
+                  Expect.exists load.Console (fun l -> l.Contains "probe-logged") $"the page's console is read: %A{load.Console}"
+          }
+
+          test "a hostile module name renders as text, opens no dialog and logs nothing, from file://" {
+              match Browser.find () with
+              | None -> SiteChecks.noBrowser ()
+              | Some browser ->
+                  for singleFile in [ false; true ] do
+                      let page =
+                          WebsiteRenderer.render (hostileModel.Force()) { Path = tempDir (); SingleFile = singleFile }
+
+                      for hash in
+                          [ ""
+                            "#/projects"
+                            "#/units"
+                            "#/flow"
+                            "#/architecture"
+                            "#/entry-points"
+                            "#/exit-points"
+                            "#/diagnostics"
+                            "#/unit/Shop.Core%3AShop.Core.Orders" ] do
+                          let what = $"'{hash}' (single file: {singleFile})"
+                          let load = Browser.load browser page hash 30000
+                          Expect.isTrue load.Completed $"{what}: the page finished, so no dialog opened"
+                          Expect.isEmpty load.Console $"{what}: no console errors or CSP violations: %A{load.Console}"
+                          Expect.isFalse (load.Dom.Contains "<img") $"{what}: no element was made from it"
+
+                          if hash.StartsWith "#/unit" then
+                              Expect.stringContains load.Dom SiteChecks.hostileAsText $"{what}: the name is visible as text"
+          }
+
+          test "model values become class names only when they are known ones" {
+              match Browser.find () with
+              | None -> SiteChecks.noBrowser ()
+              | Some browser ->
+                  let dir = tempDir ()
+                  let index = WebsiteRenderer.render (ExitPointTests.shopModel.Force()) { Path = dir; SingleFile = false }
+                  // A model written by hand (render reads any model JSON): kinds and completeness that add a class.
+                  let data = Path.Combine(dir, "data.js")
+                  let original = File.ReadAllText data
+
+                  let patched =
+                      original
+                          .Replace("\"kind\":\"container\"", "\"kind\":\"container zz-injected\"")
+                          .Replace("\"completeness\":\"complete\"", "\"completeness\":\"complete zz-injected\"")
+
+                  Expect.isTrue (patched.Contains "\"kind\":\"container zz-injected\"") "a C4 kind patched"
+                  Expect.isTrue (patched.Contains "\"completeness\":\"complete zz-injected\"") "a completeness patched"
+                  File.WriteAllText(data, patched)
+                  let injected = Text.RegularExpressions.Regex("class=\"[^\"]*zz-injected")
+
+                  for hash in [ "#/architecture/containers"; "#/flow"; "#/entry-points"; "#/unit/Shop.Web%3AShop.Web.Handlers" ] do
+                      let load = Browser.load browser index hash 30000
+                      Expect.isTrue load.Completed $"{hash}: finished"
+                      Expect.isEmpty load.Console $"{hash}: nothing logged: %A{load.Console}"
+                      Expect.isFalse (injected.IsMatch load.Dom) $"{hash}: no class from the model's value"
           }
 
           test "the JSON renderer writes the model, which reads back equal" {

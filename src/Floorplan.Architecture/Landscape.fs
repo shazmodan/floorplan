@@ -14,13 +14,14 @@ type Analyzed =
       Model: Result<AnalysisModel, string> }
 
 /// A name as a folder and id: lower case, with anything but letters, digits, dots, dashes and underscores as "-".
+/// Dots and dashes are trimmed from both ends, so no slug is "." or "..", nor loses a trailing dot on Windows.
 let slugOf (name: string) =
     let chars =
         name.ToLowerInvariant()
         |> Seq.map (fun c -> if Char.IsAsciiLetterOrDigit c || c = '.' || c = '-' || c = '_' then c else '-')
         |> Seq.toArray
 
-    match String(chars).Trim('-') with
+    match String(chars).Trim('-', '.') with
     | "" -> "solution"
     | slug -> slug
 

@@ -16,10 +16,26 @@ let private asset (name: string) =
     use reader = new StreamReader(stream)
     reader.ReadToEnd()
 
-/// The model as a script, because browsers block fetch() of local files. "</" is escaped so the data
-/// cannot close an inline script element.
+/// JSON to embed in a page (plan section 5): "<", ">", "&", U+2028 and U+2029 written as escapes, so nothing in it
+/// can end a script element, start a comment or a character reference, or end a line in older JavaScript. They can
+/// only stand inside JSON strings, where the escapes mean the same characters, so the JSON reads back unchanged.
+let escapeJson (json: string) =
+    let text = System.Text.StringBuilder(json.Length)
+
+    for c in json do
+        match c with
+        | '<' -> text.Append @"\u003c" |> ignore
+        | '>' -> text.Append @"\u003e" |> ignore
+        | '&' -> text.Append @"\u0026" |> ignore
+        | '\u2028' -> text.Append @"\u2028" |> ignore
+        | '\u2029' -> text.Append @"\u2029" |> ignore
+        | c -> text.Append c |> ignore
+
+    text.ToString()
+
+/// The model as a script, because browsers block fetch() of local files, its JSON escaped (escapeJson).
 let dataScript (model: AnalysisModel) =
-    let json = (Json.serialize false model).Replace("</", "<\\/")
+    let json = escapeJson (Json.serialize false model)
     $"window.FLOORPLAN_DATA = {json};\n"
 
 /// A solution's place in a landscape of solutions (docs/landscape-plan.md): its site links back to the landscape
@@ -35,17 +51,47 @@ let private linkScript (link: LandscapeLink) =
         link.Solutions |> List.map (fun (name, slug) -> {| name = name; slug = slug |})
 
     let json =
-        (Json.serializeValue false {| landscape = link.Landscape; current = link.Current; solutions = solutions |}).Replace("</", "<\\/")
+        escapeJson (Json.serializeValue false {| landscape = link.Landscape; current = link.Current; solutions = solutions |})
 
     $"window.FLOORPLAN_LANDSCAPE_LINK = {json};\n"
 
-let private inline' (html: string) (css: string) (js: string) (data: string) =
-    let script (body: string) = "<script>\n" + body.Replace("</script", "<\\/script") + "\n</script>"
+/// The page's Content-Security-Policy (plan section 5), as index.html carries it for scripts and styles in files
+/// beside it; base-uri and form-action, which default-src does not cover, added (ADR-002).
+let policy =
+    "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'"
 
-    html
-        .Replace("<link rel=\"stylesheet\" href=\"app.css\">", "<style>\n" + css + "\n</style>")
-        .Replace("<script src=\"data.js\"></script>", script data)
-        .Replace("<script src=\"app.js\"></script>", script js)
+let private policyTag (value: string) =
+    $"<meta http-equiv=\"Content-Security-Policy\" content=\"{value}\">"
+
+let private sha256 (body: string) =
+    let digest =
+        System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes body)
+
+    $"'sha256-{System.Convert.ToBase64String digest}'"
+
+/// One page with its style and scripts inline (a single file). They have no file to come from, so the policy allows
+/// exactly them, by hash, in place of 'self' (ADR-002).
+let private inline' (html: string) (css: string) (js: string) (data: string) =
+    // A browser reads CR LF and lone CR as LF before it hashes an element's text, so the bodies have only LF.
+    let lf (text: string) = text.Replace("\r\n", "\n").Replace('\r', '\n')
+    let scriptBody (body: string) = "\n" + lf (body.Replace("</script", "<\\/script")) + "\n"
+    let styleBody = "\n" + lf css + "\n"
+    let dataBody, jsBody = scriptBody data, scriptBody js
+
+    let hashed =
+        $"default-src 'none'; script-src {sha256 dataBody} {sha256 jsBody}; style-src {sha256 styleBody}; img-src 'self' data:; base-uri 'none'; form-action 'none'"
+
+    let page =
+        html
+            .Replace(policyTag policy, policyTag hashed)
+            .Replace("<link rel=\"stylesheet\" href=\"app.css\">", "<style>" + styleBody + "</style>")
+            .Replace("<script src=\"data.js\"></script>", "<script>" + dataBody + "</script>")
+            .Replace("<script src=\"app.js\"></script>", "<script>" + jsBody + "</script>")
+
+    if not (page.Contains(policyTag hashed)) then
+        failwith "The site's index.html has no Content-Security-Policy to replace."
+
+    page
 
 /// The site of one solution, in a landscape when it is part of one.
 let renderIn (link: LandscapeLink option) (model: AnalysisModel) (output: OutputTarget) =
@@ -89,7 +135,7 @@ let renderLandscape (landscape: Landscape) (dir: string) =
     File.WriteAllText(Path.Combine(dir, "index.html"), asset "index.html")
     File.WriteAllText(Path.Combine(dir, "app.css"), asset "app.css")
     File.WriteAllText(Path.Combine(dir, "app.js"), asset "app.js")
-    let json = (Json.serializeValue false landscape).Replace("</", "<\\/")
+    let json = escapeJson (Json.serializeValue false landscape)
     let files = $"window.FLOORPLAN_FILES = [\"{StructurizrDsl.FileName}\", \"{StructurizrDsl.LayoutFileName}\"];\n"
     File.WriteAllText(Path.Combine(dir, "data.js"), $"window.FLOORPLAN_LANDSCAPE = {json};\n" + files)
 
@@ -115,10 +161,10 @@ let renderLandscape (landscape: Landscape) (dir: string) =
 /// file however much of it a page shows; a solution's model is a few megabytes, so this is some twenty of them.
 let singleFileLimit = 64L * 1024L * 1024L
 
-/// JSON inside a `<script type="application/json">` element: "<" written as an escape, so nothing in it can end
-/// the element or start a comment.
+/// JSON inside a `<script type="application/json">` element, escaped (escapeJson) so nothing in it can end the
+/// element or start a comment.
 let private jsonBlock (id: string) (json: string) =
-    $"<script type=\"application/json\" id=\"{id}\">" + json.Replace("<", "\u003c") + "</script>\n"
+    $"<script type=\"application/json\" id=\"{id}\">" + escapeJson json + "</script>\n"
 
 /// The landscape in one HTML file (`--single-file`): its pages, and every solution's site, which the file opens as
 /// `<file>?solution=<slug>`. Each model is kept as JSON and only the one shown is read. Refused, with the size, when
@@ -141,12 +187,13 @@ let renderLandscapeFile (landscape: Landscape) (models: (string * AnalysisModel)
     // Which page the file is: the solution its query names, or the landscape.
     let choose =
         "(function () {\n"
-        + "  var m = /[?&]solution=([^&#]*)/.exec(location.search), slug = m ? decodeURIComponent(m[1]) : null;\n"
+        + "  var m = /[?&]solution=([^&#]*)/.exec(location.search), slug = null;\n"
+        + "  try { slug = m ? decodeURIComponent(m[1]) : null; } catch (e) { slug = null; }\n"
         + "  function read(id) { var e = document.getElementById(id); return e ? JSON.parse(e.textContent) : null; }\n"
         + "  var model = slug ? read(\"floorplan-solution:\" + slug) : null;\n"
         + "  window.FLOORPLAN_SINGLE_FILE = true;\n"
         + "  if (model) {\n"
-        + "    var link = " + link.Replace("<", "\u003c") + ";\n"
+        + "    var link = " + escapeJson link + ";\n"
         + "    link.current = slug;\n"
         + "    window.FLOORPLAN_DATA = model;\n"
         + "    window.FLOORPLAN_LANDSCAPE_LINK = link;\n"

@@ -59,6 +59,8 @@
       if (v === null || v === undefined || v === false) return;
       if (k === "on") Object.keys(v).forEach(function (e) { node.addEventListener(e, v[e]); });
       else if (k === "text") node.textContent = v;
+      // Through the CSSOM: the Content-Security-Policy refuses style attributes.
+      else if (k === "style") node.style.cssText = v;
       else node.setAttribute(k, v === true ? "" : v);
     });
   }
@@ -67,6 +69,11 @@
     if (Array.isArray(child)) { child.forEach(function (c) { append(node, c); }); return; }
     node.appendChild(typeof child === "string" || typeof child === "number" ? document.createTextNode(String(child)) : child);
   }
+  // Class names from model values (plan section 5: a model's strings are hostile): a known value, or one token
+  // after a fixed prefix, so a value can neither add classes nor take one outside its prefix.
+  var COMPLETENESS_CLASS = { complete: 1, partial: 1, unresolved: 1 };
+  function known(set, value) { return Object.prototype.hasOwnProperty.call(set, value) ? value : "unknown"; }
+  function token(value) { return /^[A-Za-z0-9_-]+$/.test(String(value)) ? String(value) : "unknown"; }
   function by(list, key) { var m = {}; list.forEach(function (x) { m[x[key]] = x; }); return m; }
   function groupBy(list, key) {
     var m = {};
@@ -734,7 +741,7 @@
       children.push(svg("title", { text: e.name + " " + sub + (e.description ? "\n" + e.description : "") +
         (below ? "\nDouble-click to open its " + C4_LEVEL[below.level].toLowerCase() + "." : site ? "\nDouble-click to open it in " + site.solution + "'s site." : "") }));
       var node = svg("g", {
-        class: "g-node c4-el c4-" + e.kind + (c4Inside(e, n.id) ? "" : " c4-outside"),
+        class: "g-node c4-el c4-" + known(C4_KIND, e.kind) + (c4Inside(e, n.id) ? "" : " c4-outside"),
         tabindex: "0", role: "button", "aria-label": e.name + ", " + kind,
         on: {
           click: function () { select(n.id); },
@@ -1043,7 +1050,7 @@
         shown.push(g.elements[i].name); length += 2 + g.elements[i].name.length;
       }
       var more = g.elements.length - shown.length;
-      return el("a", { class: "ctx-group c4-" + (kinds.length === 1 ? kinds[0] : "external-system"), href: c4Link(v.id, g.elements[0].id),
+      return el("a", { class: "ctx-group c4-" + (kinds.length === 1 ? known(C4_KIND, kinds[0]) : "external-system"), href: c4Link(v.id, g.elements[0].id),
         title: g.elements.map(function (e) { return e.name; }).join("\n") },
         el("span", { class: "ctx-line" }, el("span", { class: "ctx-names" }, shown.join(", ")),
           more > 0 ? el("span", { class: "ctx-more" }, "+" + more + " more") : null),
@@ -1645,7 +1652,7 @@
         svg("text", { class: "head", x: n.x + 10, y: n.y + 17, text: nodeText(header, n.width) }));
       shown.forEach(function (it, i) {
         var label = nodeText(it.text + (it.count > 1 ? " ×" + it.count : ""), n.width - 4);
-        grp.appendChild(svg("a", { href: it.href, class: "line" + (it.completeness ? " " + it.completeness : "") },
+        grp.appendChild(svg("a", { href: it.href, class: "line" + (it.completeness ? " " + known(COMPLETENESS_CLASS, it.completeness) : "") },
           svg("text", { x: n.x + 10, y: n.y + CARD_HEADER + i * CARD_LINE + 13, text: label }),
           svg("title", { text: it.title })));
       });
@@ -1694,7 +1701,7 @@
       } else if (kind === "exits") {
         var owner = unitOfCard(n.id), cat = categoryOfCard(n.id), xs = exitItems(owner, cat);
         var total = xs.reduce(function (a, it) { return a + it.count; }, 0);
-        node = card(n, "out cat-" + cat, (CATEGORY_LABEL[cat] || cat) + " · " + total, xs, "#/unit/" + enc(owner));
+        node = card(n, "out cat-" + token(cat), (CATEGORY_LABEL[cat] || cat) + " · " + total, xs, "#/unit/" + enc(owner));
       } else {
         node = unitNode(n);
       }
@@ -1737,7 +1744,7 @@
           el("a", { href: "#/units?unit=" + enc(u.id) + "&project=" + enc(u.projectId) }, "Show in " + unitWord.many.toLowerCase())),
         el("h4", null, "Entry points (" + ins.length + ")"),
         ins.length ? el("ul", { class: "plain" }, ins.slice(0, 20).map(function (e) {
-          return el("li", null, el("a", { class: "mono", href: "#/evidence/entry:" + enc(e.id) }, routeLabel(e)), " ", el("span", { class: "tag " + e.completeness }, e.completeness));
+          return el("li", null, el("a", { class: "mono", href: "#/evidence/entry:" + enc(e.id) }, routeLabel(e)), " ", el("span", { class: "tag " + known(COMPLETENESS_CLASS, e.completeness) }, e.completeness));
         })) : el("div", { class: "muted" }, "None"),
         el("h4", null, "Exit points (" + outs.length + ")"),
         outs.length ? Object.keys(byCat).sort().map(function (c) {
@@ -1863,7 +1870,7 @@
           withApp ? el("td", null, projectName(e.applicationId)) : null,
           el("td", { class: "mono" }, routeLabel(e)),
           el("td", null, unitLink(e.handlerUnit), el("div", { class: "muted mono", title: e.handlerMember }, shortMember(e.handlerMember))),
-          el("td", null, el("span", { class: "tag " + e.completeness }, e.completeness), e.forms.length ? el("div", { class: "muted" }, e.forms.join(", ")) : null),
+          el("td", null, el("span", { class: "tag " + known(COMPLETENESS_CLASS, e.completeness) }, e.completeness), e.forms.length ? el("div", { class: "muted" }, e.forms.join(", ")) : null),
           el("td", null, t && t.exitPointIds.length ? summarizeCategories(t.exitPointIds.map(function (id) { return exitById[id]; }).filter(Boolean)) : el("span", { class: "muted" }, "—")),
           el("td", null, el("a", { href: "#/evidence/entry:" + enc(e.id) }, "Evidence")));
       }))));
@@ -1929,7 +1936,7 @@
           el("td", null, unitLink(x.unit), el("div", { class: "muted mono", title: x.member }, shortMember(x.member))),
           el("td", { class: "mono" }, x.payload ? (x.payload.value !== null ? x.payload.value : el("span", { class: "muted" }, x.payload.kind)) : el("span", { class: "muted" }, "—")),
           el("td", null, x.viaAssembly || el("span", { class: "muted" }, "direct")),
-          el("td", null, el("span", { class: "tag confidence-" + x.confidence, title: "How directly the effect was established; long paths through dependencies are low" }, x.confidence)),
+          el("td", null, el("span", { class: "tag confidence-" + token(x.confidence), title: "How directly the effect was established; long paths through dependencies are low" }, x.confidence)),
           el("td", { class: "mono" }, loc(x.location)),
           el("td", null, el("a", { href: "#/evidence/exit:" + enc(x.id) }, "Evidence")));
       }))));
@@ -1983,7 +1990,7 @@
     append(page, [
       el("p", { class: "muted" }, el("a", { href: kind === "entry" ? "#/entry-points" : "#/exit-points" }, "← Back")),
       el("h1", { class: kind === "entry" ? "mono" : null }, title),
-      el("p", { class: "sub" }, kind === "entry" ? ["Handled by ", unitLink(item.handlerUnit), " · ", el("span", { class: "tag " + item.completeness }, item.completeness)] : ["Rule ", el("code", null, item.ruleId), " · primitive ", el("code", null, item.primitive),
+      el("p", { class: "sub" }, kind === "entry" ? ["Handled by ", unitLink(item.handlerUnit), " · ", el("span", { class: "tag " + known(COMPLETENESS_CLASS, item.completeness) }, item.completeness)] : ["Rule ", el("code", null, item.ruleId), " · primitive ", el("code", null, item.primitive),
           item.context ? [" · context ", el("code", { title: item.context }, item.context.split(".").pop())] : null])
     ]);
     if (kind !== "entry" && item.connection) append(page, el("p", null, "On the connection ", el("code", null, item.connection), ", which " + (item.viaAssembly || "the dependency") + " opens."));
