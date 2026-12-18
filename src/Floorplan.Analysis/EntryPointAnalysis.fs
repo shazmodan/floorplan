@@ -42,6 +42,9 @@ let private entryFor
           Route = route
           Completeness = completeness
           Forms = if predicates.IsEmpty then [] else forms
+          // Set by EntryPointAnalysis.analyze, by the analysis that found it (docs/entry-points.md).
+          Detector = ""
+          Confidence = Confidence.Low
           Before = []
           Evidence = { Steps = steps } })
 
@@ -81,6 +84,84 @@ let private prune (es: EntryPoint list) =
     |> List.filter (fun e ->
         not (es |> List.exists (fun other -> not (obj.ReferenceEquals(other, e)) && Set.isProperSubset (shape e) (shape other))))
 
+/// The detector names (docs/entry-points.md): which analysis found an entry point.
+module Detector =
+    [<Literal>]
+    let EndpointRouting = "endpoint-routing"
+
+    [<Literal>]
+    let Mvc = "mvc"
+
+    [<Literal>]
+    let RazorPages = "razor-pages"
+
+    [<Literal>]
+    let RazorComponents = "razor-components"
+
+    [<Literal>]
+    let SignalRHub = "signalr-hub"
+
+    [<Literal>]
+    let Wcf = "wcf"
+
+    [<Literal>]
+    let Grpc = "grpc"
+
+    [<Literal>]
+    let HostedService = "hosted-service"
+
+    [<Literal>]
+    let MessageConsumer = "message-consumer"
+
+    [<Literal>]
+    let MessageHandler = "message-handler"
+
+    [<Literal>]
+    let TopicSubscription = "topic-subscription"
+
+    [<Literal>]
+    let ScannedHandlers = "scanned-handlers"
+
+    [<Literal>]
+    let Functions = "functions"
+
+    [<Literal>]
+    let RouteTable = "route-table"
+
+    [<Literal>]
+    let RouteLiteral = "route-literal"
+
+    [<Literal>]
+    let FrameworkRouting = "framework-routing"
+
+    [<Literal>]
+    let Main = "main"
+
+    /// Every detector, as docs/entry-points.md lists them.
+    let all =
+        [ EndpointRouting; Mvc; RazorPages; RazorComponents; SignalRHub; Wcf; Grpc; HostedService; MessageConsumer
+          MessageHandler; TopicSubscription; ScannedHandlers; Functions; RouteTable; RouteLiteral; FrameworkRouting; Main ]
+
+/// How sure a detection is (docs/entry-points.md): a detector that reads a registration, an attribute or a type's
+/// structure is high with a complete route, medium with a partial one and low with none it could resolve. Routing
+/// recovered from the checks code makes on request data (route-literal) or from a lookup table (route-table) is
+/// at most medium: the checks may be something else than routing.
+let confidenceOf (detector: string) (completeness: Completeness) =
+    let byRoute =
+        match completeness with
+        | Completeness.Complete -> Confidence.High
+        | Completeness.Partial -> Confidence.Medium
+        | Completeness.Unresolved -> Confidence.Low
+
+    match detector with
+    | Detector.RouteLiteral
+    | Detector.RouteTable -> if byRoute = Confidence.High then Confidence.Medium else byRoute
+    | _ -> byRoute
+
+/// The entry points with the detector that found them and its confidence.
+let private detected (detector: string) (es: EntryPoint list) =
+    es |> List.map (fun e -> { e with Detector = detector; Confidence = confidenceOf detector e.Completeness })
+
 let private sortKey (e: EntryPoint) =
     e.ApplicationId, defaultArg e.Route "~", defaultArg e.HttpMethod "", e.HandlerMember
 
@@ -105,12 +186,30 @@ let analyze (program: EffectAnalysis.Program) (input: AnalysisInput) : EntryPoin
 
         let recovery = Recovery ctx
 
-        let platform = platformEntries ctx @ controllerEntries ctx @ razorPageEntries ctx @ componentEntries ctx @ componentEventEntries ctx @ hubEntries ctx @ wcfEntries ctx @ grpcEntries ctx @ backgroundEntries ctx @ messageEntries ctx @ subscriptionEntries ctx @ scannedEntries ctx @ functionEntries ctx
+        let background =
+            backgroundEntries ctx
+            |> List.groupBy (fun e -> e.Category = EffectCategory.Background)
+            |> List.collect (fun (hosted, es) -> detected (if hosted then Detector.HostedService else Detector.MessageConsumer) es)
+
+        let platform =
+            detected Detector.EndpointRouting (platformEntries ctx)
+            @ detected Detector.Mvc (controllerEntries ctx)
+            @ detected Detector.RazorPages (razorPageEntries ctx)
+            @ detected Detector.RazorComponents (componentEntries ctx @ componentEventEntries ctx)
+            @ detected Detector.SignalRHub (hubEntries ctx)
+            @ detected Detector.Wcf (wcfEntries ctx)
+            @ detected Detector.Grpc (grpcEntries ctx)
+            @ background
+            @ detected Detector.MessageHandler (messageEntries ctx)
+            @ detected Detector.TopicSubscription (subscriptionEntries ctx)
+            @ detected Detector.ScannedHandlers (scannedEntries ctx)
+            @ detected Detector.Functions (functionEntries ctx)
 
         let tables =
             tableEntries ctx recovery
             |> List.choose (fun (handler, predicates, steps) ->
                 entryFor ctx handler EffectCategory.HttpIn None predicates [ RouteForm.TableLookup ] steps)
+            |> detected Detector.RouteTable
 
         let known =
             (platform @ tables) |> List.map (fun e -> e.HandlerMember) |> Set.ofList
@@ -146,6 +245,7 @@ let analyze (program: EffectAnalysis.Program) (input: AnalysisInput) : EntryPoin
             |> List.filter (fun h -> not (routedCode.Contains h.Caller.Ref.Key))
             |> List.distinctBy (fun h -> h.Handler.Key, h.Caller.Ref.Key, h.CallIndex)
             |> trackedEntries ctx recovery
+            |> detected Detector.RouteLiteral
 
         // Routing inside dependencies, found by running the application symbolically. A user function the
         // platform reaches unconditionally that dispatches on request data itself is a router, not a handler:
@@ -161,6 +261,10 @@ let analyze (program: EffectAnalysis.Program) (input: AnalysisInput) : EntryPoin
             // Several symbolic paths to one handler: keep the most specific ones.
             |> List.groupBy (fun e -> e.HandlerMember)
             |> List.collect (fun (_, es) -> prune es)
+            // A route the run followed from an endpoint registration (MapGet, MapGroup prefixes, endpoint filters) is
+            // endpoint routing; one it followed through a request delegate's own code (a framework's router) is not.
+            |> List.groupBy (fun e -> e.Forms = [ RouteForm.PlatformRouting ])
+            |> List.collect (fun (endpoint, es) -> detected (if endpoint then Detector.EndpointRouting else Detector.FrameworkRouting) es)
 
         // A symbolic entry with no conditions adds nothing for a handler other analyses already report.
         let reported = (platform @ tables @ tracked) |> List.map (fun e -> e.HandlerMember) |> Set.ofList
@@ -261,7 +365,7 @@ let analyze (program: EffectAnalysis.Program) (input: AnalysisInput) : EntryPoin
                         Assembly = main.Type.Assembly
                         Location = firstPoint program.Set main |> Option.map Attribution.toLocation } ])
             // Nothing to recover: the process start is all there is.
-            |> Option.map (fun e -> { e with Completeness = Completeness.Complete })
+            |> Option.map (fun e -> { e with Completeness = Completeness.Complete; Detector = Detector.Main; Confidence = Confidence.High })
             |> Option.toList
         else
             found)

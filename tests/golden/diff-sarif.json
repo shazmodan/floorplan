@@ -79,6 +79,26 @@
               }
             },
             {
+              "id": "FP020",
+              "name": "NewEntryPoint",
+              "shortDescription": {
+                "text": "A new entry point: a route, a message handler, a hosted service or a process start."
+              },
+              "defaultConfiguration": {
+                "level": "note"
+              }
+            },
+            {
+              "id": "FP021",
+              "name": "EntryPointRemoved",
+              "shortDescription": {
+                "text": "An entry point the old model had is gone: whatever called it no longer reaches it."
+              },
+              "defaultConfiguration": {
+                "level": "warning"
+              }
+            },
+            {
               "id": "FP030",
               "name": "ModuleAddedOrRemoved",
               "shortDescription": {

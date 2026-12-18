@@ -2,7 +2,7 @@
 
 ## Current
 Milestone: E — Entry points (§10)
-Status: not started
+Status: implemented on `feature/entry-point-detectors`; checks and review in progress
 
 ## Milestones (plan 03 folded in by ADR-001)
 - [x] M0 — Adopt plan 03 (merged 2026-12-18): docs/plan.md, workflow copy, CLAUDE.md, PROGRESS.md, DECISIONS.md (ADR-001)

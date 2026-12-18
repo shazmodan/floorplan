@@ -33,7 +33,7 @@ let render (model: AnalysisModel) =
             System.Text.RegularExpressions.Regex.Replace(fsharp, @"/<>c(__DisplayClass[\d_]+)?::<.*>b__[\d_]+$", "/<lambda>")
 
         b.AppendLine(
-            $"{e.ApplicationId} | {Json.unionName e.Category} | {httpMethod} {route} | {Json.unionName e.Completeness} | {e.HandlerUnit} | {handlerMember} | forms [{forms}] | [{predicates}]{through}"
+            $"{e.ApplicationId} | {Json.unionName e.Category} | {httpMethod} {route} | {Json.unionName e.Completeness} | {e.HandlerUnit} | {handlerMember} | {e.Detector} {Json.unionName e.Confidence} | forms [{forms}] | [{predicates}]{through}"
         )
         |> ignore
 
@@ -64,6 +64,52 @@ let tests =
           }
 
           test "golden: Shop fixture" { Golden.check "shop.entry-points.txt" (render (ExitPointTests.shopModel.Force())) }
+
+          test "every entry point names a known detector; recovered routing is never high" {
+              let models = [ routingModel.Force(); ExitPointTests.shopModel.Force() ]
+
+              for m in models do
+                  for e in m.EntryPoints do
+                      Expect.contains Floorplan.Analysis.EntryPointAnalysis.Detector.all e.Detector $"{e.HandlerMember}: a known detector"
+
+                      if e.Detector = Floorplan.Analysis.EntryPointAnalysis.Detector.RouteLiteral || e.Detector = Floorplan.Analysis.EntryPointAnalysis.Detector.RouteTable then
+                          Expect.notEqual e.Confidence Confidence.High $"{e.HandlerMember}: {e.Detector} is at most medium"
+
+                      Expect.equal e.Confidence (Floorplan.Analysis.EntryPointAnalysis.confidenceOf e.Detector e.Completeness) $"{e.HandlerMember}: confidence from detector and route"
+          }
+
+          test "confidence: high only for a complete route from a structural detector" {
+              let c = Floorplan.Analysis.EntryPointAnalysis.confidenceOf
+
+              for d in Floorplan.Analysis.EntryPointAnalysis.Detector.all do
+                  let recovered = d = Floorplan.Analysis.EntryPointAnalysis.Detector.RouteLiteral || d = Floorplan.Analysis.EntryPointAnalysis.Detector.RouteTable
+                  Expect.equal (c d Completeness.Complete) (if recovered then Confidence.Medium else Confidence.High) $"{d} complete"
+                  Expect.equal (c d Completeness.Partial) Confidence.Medium $"{d} partial"
+                  Expect.equal (c d Completeness.Unresolved) Confidence.Low $"{d} unresolved"
+          }
+
+          test "plan fixtures: minimal API, hosted service and console main are found with high confidence" {
+              let m = routingModel.Force()
+              let endpoints = entries m "Routing.Endpoints"
+              Expect.isNonEmpty endpoints "minimal API entry points"
+
+              Expect.isTrue
+                  (endpoints |> List.exists (fun e -> e.Detector = "endpoint-routing" && e.Confidence = Confidence.High && e.Route.IsSome))
+                  "a MapGet-style route, high"
+
+              match entries m "Routing.Hosted" with
+              | [ e ] ->
+                  Expect.equal (e.Detector, e.Confidence, e.Category) ("hosted-service", Confidence.High, EffectCategory.Background) "hosted service"
+                  Expect.equal e.HandlerUnit "Routing.Hosted:Routing.Hosted.Worker" "handler module"
+                  Expect.stringContains e.HandlerMember "Heartbeat" "ExecuteAsync of the service"
+              | es -> failtestf "one hosted entry point, found %A" (es |> List.map (fun e -> e.HandlerMember, e.Detector))
+
+              match entries m "Routing.Console" with
+              | [ e ] ->
+                  Expect.equal (e.Detector, e.Confidence) ("main", Confidence.High) "main"
+                  Expect.equal e.HandlerUnit "Routing.Console:Routing.Console.Program" "handler module"
+              | es -> failtestf "one main entry point, found %A" (es |> List.map (fun e -> e.HandlerMember, e.Detector))
+          }
 
           test "MVC controllers: conventional routes, areas, inherited [Route] and the [area] token" {
               let m = routingModel.Force()

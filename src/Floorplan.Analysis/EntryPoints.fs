@@ -310,6 +310,9 @@ let unresolvedEntry (ctx: AppContext) (h: FoundHandler) : EntryPoint option =
               Route = None
               Completeness = Completeness.Unresolved
               Forms = []
+              // Set by EntryPointAnalysis.analyze, by the analysis that found it (docs/entry-points.md).
+              Detector = ""
+              Confidence = Confidence.Low
               Before = []
               Evidence = { Steps = steps } }
 
@@ -398,6 +401,9 @@ let platformEntries (ctx: AppContext) : EntryPoint list =
                           Route = route
                           Completeness = completeness
                           Forms = [ RouteForm.PlatformRouting ]
+                          // Set by EntryPointAnalysis.analyze, by the analysis that found it (docs/entry-points.md).
+                          Detector = ""
+                          Confidence = Confidence.Low
                           Before = []
                           Evidence =
                             { Steps =
@@ -982,6 +988,9 @@ let controllerEntries (ctx: AppContext) : EntryPoint list =
                           Route = route
                           Completeness = completeness
                           Forms = [ RouteForm.PlatformRouting ]
+                          // Set by EntryPointAnalysis.analyze, by the analysis that found it (docs/entry-points.md).
+                          Detector = ""
+                          Confidence = Confidence.Low
                           Before = []
                           Evidence =
                             { Steps =
@@ -1087,6 +1096,9 @@ let hubEntries (ctx: AppContext) : EntryPoint list =
                       Route = route
                       Completeness = if route.IsSome then Completeness.Partial else Completeness.Unresolved
                       Forms = if route.IsSome then [ RouteForm.PlatformRouting ] else []
+                      // Set by EntryPointAnalysis.analyze, by the analysis that found it (docs/entry-points.md).
+                      Detector = ""
+                      Confidence = Confidence.Low
                       Before = []
                       Evidence =
                         { Steps =
@@ -1181,6 +1193,9 @@ let wcfEntries (ctx: AppContext) : EntryPoint list =
                       Route = Some action
                       Completeness = Completeness.Complete
                       Forms = [ RouteForm.PlatformRouting ]
+                      // Set by EntryPointAnalysis.analyze, by the analysis that found it (docs/entry-points.md).
+                      Detector = ""
+                      Confidence = Confidence.Low
                       Before = []
                       Evidence =
                         { Steps =
@@ -1264,6 +1279,9 @@ let backgroundEntries (ctx: AppContext) : EntryPoint list =
                       Route = route
                       Completeness = if route.IsSome || not isConsumer then Completeness.Complete else Completeness.Unresolved
                       Forms = [ RouteForm.PlatformRouting ]
+                      // Set by EntryPointAnalysis.analyze, by the analysis that found it (docs/entry-points.md).
+                      Detector = ""
+                      Confidence = Confidence.Low
                       Before = []
                       Evidence =
                         { Steps =
@@ -1407,6 +1425,9 @@ let grpcEntries (ctx: AppContext) : EntryPoint list =
                                   Route = Some route
                                   Completeness = Completeness.Complete
                                   Forms = [ RouteForm.PlatformRouting ]
+                                  // Set by EntryPointAnalysis.analyze, by the analysis that found it (docs/entry-points.md).
+                                  Detector = ""
+                                  Confidence = Confidence.Low
                                   Before = []
                                   Evidence =
                                     { Steps =
@@ -1847,6 +1868,9 @@ let messageEntries (ctx: AppContext) : EntryPoint list =
                       else
                           Completeness.Unresolved
                   Forms = [ RouteForm.PlatformRouting ]
+                  // Set by EntryPointAnalysis.analyze, by the analysis that found it (docs/entry-points.md).
+                  Detector = ""
+                  Confidence = Confidence.Low
                   Before = []
                   Evidence =
                     { Steps =
@@ -1910,6 +1934,9 @@ let subscriptionEntries (ctx: AppContext) : EntryPoint list =
                   Route = topic
                   Completeness = if topic.IsSome then Completeness.Complete else Completeness.Unresolved
                   Forms = [ RouteForm.PlatformRouting ]
+                  // Set by EntryPointAnalysis.analyze, by the analysis that found it (docs/entry-points.md).
+                  Detector = ""
+                  Confidence = Confidence.Low
                   Before = []
                   Evidence =
                     { Steps =
@@ -2044,6 +2071,9 @@ let functionEntries (ctx: AppContext) : EntryPoint list =
                   Route = route
                   Completeness = completeness
                   Forms = [ RouteForm.PlatformRouting ]
+                  // Set by EntryPointAnalysis.analyze, by the analysis that found it (docs/entry-points.md).
+                  Detector = ""
+                  Confidence = Confidence.Low
                   Before = []
                   Evidence =
                     { Steps =
@@ -2261,6 +2291,9 @@ let razorPageEntries (ctx: AppContext) : EntryPoint list =
                           Route = Some route
                           Completeness = Completeness.Complete
                           Forms = [ RouteForm.PlatformRouting ]
+                          // Set by EntryPointAnalysis.analyze, by the analysis that found it (docs/entry-points.md).
+                          Detector = ""
+                          Confidence = Confidence.Low
                           Before = []
                           Evidence =
                             { Steps =
@@ -2347,6 +2380,9 @@ let componentEntries (ctx: AppContext) : EntryPoint list =
                           Route = Some route
                           Completeness = Completeness.Complete
                           Forms = [ RouteForm.PlatformRouting ]
+                          // Set by EntryPointAnalysis.analyze, by the analysis that found it (docs/entry-points.md).
+                          Detector = ""
+                          Confidence = Confidence.Low
                           Before = []
                           Evidence =
                             { Steps =
@@ -2463,6 +2499,9 @@ let componentEventEntries (ctx: AppContext) : EntryPoint list =
                                                         Route = Some route
                                                         Completeness = Completeness.Partial
                                                         Forms = [ RouteForm.PlatformRouting ]
+                                                        // Set by EntryPointAnalysis.analyze, by the analysis that found it (docs/entry-points.md).
+                                                        Detector = ""
+                                                        Confidence = Confidence.Low
                                                         Before = []
                                                         Evidence =
                                                           { Steps =
@@ -2589,6 +2628,9 @@ let scannedEntries (ctx: AppContext) : EntryPoint list =
                   Route = message
                   Completeness = if message.IsSome then Completeness.Complete else Completeness.Unresolved
                   Forms = [ RouteForm.PlatformRouting ]
+                  // Set by EntryPointAnalysis.analyze, by the analysis that found it (docs/entry-points.md).
+                  Detector = ""
+                  Confidence = Confidence.Low
                   Before = []
                   Evidence =
                     { Steps =

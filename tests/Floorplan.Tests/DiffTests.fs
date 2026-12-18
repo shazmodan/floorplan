@@ -53,6 +53,24 @@ let private exitIn (name: string) (category: EffectCategory) (line: int) : ExitP
       Confidence = Confidence.High
       Evidence = { Steps = [] } }
 
+let private entry (route: string) (handler: string) (line: int) : EntryPoint =
+    { Id = "entry-1"
+      ApplicationId = "App"
+      HandlerUnit = $"App:{handler}"
+      HandlerMember = $"{handler}::handle"
+      Location = loc (handler.Replace('.', '/') + ".fs") line
+      Category = EffectCategory.HttpIn
+      RegisteredThrough = None
+      Predicates = []
+      HttpMethod = Some "GET"
+      Route = Some route
+      Completeness = Completeness.Complete
+      Forms = [ RouteForm.PlatformRouting ]
+      Before = []
+      Detector = "endpoint-routing"
+      Confidence = Confidence.High
+      Evidence = { Steps = [] } }
+
 let private purity (name: string) (p: Purity) (effects: (EffectCategory * string option) list) : UnitPurity =
     { Unit = $"App:{name}"
       Purity = p
@@ -330,6 +348,21 @@ let ruleTests =
                   | Error e -> failwith e
 
               Expect.isEmpty (Rules.apply config start changed |> List.filter (fun f -> f.RuleId = "FP013")) "the label is not the name"
+          }
+
+          test "FP020, FP021: entry points added and removed, matched by route and handler, not by id or line" {
+              let start = { base' with EntryPoints = [ entry "/orders" "Shop.Application.Checkout" 3; entry "/prices" "Shop.Application.Checkout" 9 ] }
+
+              let moved =
+                  { start with
+                      EntryPoints = start.EntryPoints |> List.rev |> List.mapi (fun i e -> { e with Id = $"entry-{i + 7}"; Location = loc "Moved.fs" (40 + i) }) }
+
+              Expect.isEmpty (Rules.apply layered start moved) "renumbered and moved: nothing"
+
+              let changed = { start with EntryPoints = [ entry "/orders" "Shop.Application.Checkout" 3; entry "/refunds" "Shop.Application.Checkout" 12 ] }
+              let findings = Rules.apply layered start changed
+              Golden.check "diff-FP020-FP021.txt" (Report.text start changed findings)
+              Expect.equal (findings |> List.map (fun f -> f.RuleId)) [ "FP020"; "FP021" ] "one new, one removed"
           }
 
           test "FP030: modules added and removed" {
