@@ -155,7 +155,9 @@ let readConfig (path: string) : Result<Floorplan.Diff.Config, string> =
         Error $"Configuration file not found: {path}"
     else
         try
+            // Its messages quote the file's text: escaped, so it cannot start a line in a CI log.
             Floorplan.Diff.Config.parse (Path.GetFileName path) (File.ReadAllText path)
+            |> Result.mapError Floorplan.Diff.Report.safe
         with e ->
             Error $"Could not read {path}: {e.Message}"
 
@@ -192,7 +194,7 @@ let withConfig (options: AnalyzeOptions) : Result<AnalyzeOptions, string> =
                 let comparison = if OperatingSystem.IsWindows() then StringComparison.OrdinalIgnoreCase else StringComparison.Ordinal
 
                 if Path.IsPathRooted x || x.StartsWith "\\" || x.StartsWith "//" || not (full.StartsWith(inside, comparison)) then
-                    Error $"{Path.GetFileName f}: the catalog \"{x}\" must be a path in the file's folder or below it."
+                    Error(Floorplan.Diff.Report.safe $"{Path.GetFileName f}: the catalog \"{x}\" must be a path in the file's folder or below it.")
                 else
                     Ok full
 

@@ -491,6 +491,18 @@ let cliTests =
                   | Ok o -> failtestf "accepted %s: %A" bad o.Catalogs
                   | Error e -> Expect.stringContains e "must be a path in the file's folder" $"refused {bad}"
 
+              File.WriteAllText(Path.Combine(dir, "floorplan.json"), Text.Json.JsonSerializer.Serialize {| catalogs = [ "../x\n::error::forged" ] |})
+
+              match Floorplan.Cli.Pipeline.withConfig { Floorplan.Cli.Options.defaults with Path = Some dir } with
+              | Ok _ -> failtest "accepted"
+              | Error e -> Expect.isFalse (e.Contains "\n") "the quoted path is escaped"
+
+              File.WriteAllText(Path.Combine(dir, "floorplan.json"), "{ \"pure\": [], \"bad\u001b\": 1 }")
+
+              match Floorplan.Cli.Pipeline.withConfig { Floorplan.Cli.Options.defaults with Path = Some dir } with
+              | Ok _ -> failtest "accepted"
+              | Error e -> Expect.isFalse (e.Contains "\u001b") "a parse message quoting the file is escaped"
+
               File.WriteAllText(Path.Combine(dir, "floorplan.json"), """{ "catalogs": ["rules/./a.json"] }""")
               Expect.isOk (Floorplan.Cli.Pipeline.withConfig { Floorplan.Cli.Options.defaults with Path = Some dir }) "a path below is fine"
           }
