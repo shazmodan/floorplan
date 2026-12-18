@@ -73,6 +73,9 @@ let private entry (handler: CodeUnit) (route: string) =
       Route = Some route
       Completeness = Completeness.Complete
       Forms = []
+      // Set by EntryPointAnalysis.analyze, by the analysis that found it (docs/entry-points.md).
+      Detector = ""
+      Confidence = Confidence.Low
       Before = []
       Evidence = { Steps = [] } }
 

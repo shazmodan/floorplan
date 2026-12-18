@@ -42,6 +42,23 @@ let routingTests =
               Golden.check "frameworks.entry-points.txt" (EntryPointTests.render (frameworksModel.Force()))
           }
 
+          test "framework routes: endpoint registrations high, routing followed through a framework's code medium" {
+              let m = frameworksModel.Force()
+
+              let expected =
+                  [ "Frameworks.Falco", ("endpoint-routing", Confidence.High)
+                    "Frameworks.Oxpecker", ("endpoint-routing", Confidence.High)
+                    "Frameworks.Giraffe", ("framework-routing", Confidence.Medium)
+                    "Frameworks.Saturn", ("framework-routing", Confidence.Medium) ]
+
+              for app, (detector, confidence) in expected do
+                  let es = m.EntryPoints |> List.filter (fun e -> e.ApplicationId = app && e.Completeness = Completeness.Complete)
+                  Expect.isNonEmpty es $"{app} has complete routes"
+
+                  for e in es do
+                      Expect.equal (e.Detector, e.Confidence) (detector, confidence) $"{app} {e.HandlerMember}"
+          }
+
           test "golden: framework fixtures on net10.0 give the net8.0 results" {
               let m = frameworksModelNet10.Force()
               Expect.isTrue (m.Projects |> List.forall (fun p -> p.TargetFramework = "net10.0")) "every project on net10.0"

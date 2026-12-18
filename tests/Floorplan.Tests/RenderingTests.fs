@@ -221,9 +221,11 @@ let tests =
                           .Replace("\"kind\":\"container\"", "\"kind\":\"container zz-injected\"")
                           .Replace("\"completeness\":\"complete\"", "\"completeness\":\"complete zz-injected\"")
                           .Replace("\"purity\":\"pure\"", "\"purity\":\"pure zz-injected\"")
+                          .Replace("\"confidence\":\"high\"", "\"confidence\":\"high zz-injected\"")
 
                   Expect.isTrue (patched.Contains "\"kind\":\"container zz-injected\"") "a C4 kind patched"
                   Expect.isTrue (patched.Contains "\"purity\":\"pure zz-injected\"") "a purity patched"
+                  Expect.isTrue (patched.Contains "\"confidence\":\"high zz-injected\"") "a confidence patched"
                   Expect.isTrue (patched.Contains "\"completeness\":\"complete zz-injected\"") "a completeness patched"
                   File.WriteAllText(data, patched)
                   let injected = Text.RegularExpressions.Regex("class=\"[^\"]*zz-injected")
@@ -258,6 +260,19 @@ let tests =
                   Expect.stringContains unitPage.Dom "Effectful</span>" "the unit's purity"
                   Expect.stringContains unitPage.Dom "via " "an effect through another unit"
                   Expect.stringContains unitPage.Dom "Effects.Purity.A</a>" "the unit it comes through, linked"
+          }
+
+          test "the entry points page shows how each entry point was found and how sure that is" {
+              match Browser.find () with
+              | None -> SiteChecks.noBrowser ()
+              | Some browser ->
+                  let index = WebsiteRenderer.render (ExitPointTests.shopModel.Force()) { Path = tempDir (); SingleFile = false }
+                  let load = Browser.load browser index "#/entry-points" 30000
+                  Expect.isTrue load.Completed "finished"
+                  Expect.isEmpty load.Console $"nothing logged: %A{load.Console}"
+                  Expect.stringContains load.Dom "Found by" "the column"
+                  Expect.stringContains load.Dom "endpoint-routing" "a detector"
+                  Expect.stringContains load.Dom "class=\"tag confidence-high\"" "a confidence"
           }
 
           test "hand-written purity values of any key or shape do not break the viewer" {

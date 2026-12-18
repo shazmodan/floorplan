@@ -15,7 +15,7 @@ writes a static website to `./floorplan-out` that shows:
 2. **The flow**: the module graph cut down to where requests enter and side-effects leave. Each module that
    handles requests carries a card of its routes, each module with side-effects a card per kind (database, file,
    outbound HTTP...), and the modules between them are drawn with their dependencies.
-3. **Entry points**: inbound HTTP routes and the module that handles each one, with how complete each route is;
+3. **Entry points**: inbound HTTP routes and the module that handles each one, with how complete each route is, which detector found it and how sure that is ([docs/entry-points.md](docs/entry-points.md));
    messages a queue delivers; the background work a host, a timer or a channel starts; and, for an application
    nothing else starts (a command-line tool), where the process starts.
 4. **Exit points**: outbound HTTP, database, file, process, messages sent and other side-effects, the module each
@@ -121,6 +121,8 @@ solution's folder, with a fingerprint made of the rule and the modules.
 | [FP011](docs/rules/FP011.md) | note | a new dependency |
 | [FP012](docs/rules/FP012.md) | warning | a new dependency cycle |
 | [FP013](docs/rules/FP013.md) | error | an effect in a module declared pure |
+| [FP020](docs/rules/FP020.md) | note | a new entry point |
+| [FP021](docs/rules/FP021.md) | warning | an entry point removed |
 | [FP030](docs/rules/FP030.md) | note | a module added or removed |
 
 ### `floorplan.json`

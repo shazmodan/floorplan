@@ -33,7 +33,7 @@ let render (model: AnalysisModel) =
             System.Text.RegularExpressions.Regex.Replace(fsharp, @"/<>c(__DisplayClass[\d_]+)?::<.*>b__[\d_]+$", "/<lambda>")
 
         b.AppendLine(
-            $"{e.ApplicationId} | {Json.unionName e.Category} | {httpMethod} {route} | {Json.unionName e.Completeness} | {e.HandlerUnit} | {handlerMember} | forms [{forms}] | [{predicates}]{through}"
+            $"{e.ApplicationId} | {Json.unionName e.Category} | {httpMethod} {route} | {Json.unionName e.Completeness} | {e.HandlerUnit} | {handlerMember} | {e.Detector} {Json.unionName e.Confidence} | forms [{forms}] | [{predicates}]{through}"
         )
         |> ignore
 
@@ -64,6 +64,80 @@ let tests =
           }
 
           test "golden: Shop fixture" { Golden.check "shop.entry-points.txt" (render (ExitPointTests.shopModel.Force())) }
+
+          test "every entry point names a known detector; recovered routing is never high" {
+              let m = routingModel.Force()
+              let recovered = [ "route-literal"; "route-table"; "framework-routing" ]
+
+              for e in m.EntryPoints @ (ExitPointTests.shopModel.Force()).EntryPoints do
+                  Expect.contains Floorplan.Analysis.EntryPointAnalysis.Detector.all e.Detector $"{e.HandlerMember}: a known detector"
+
+                  if List.contains e.Detector recovered then
+                      Expect.notEqual e.Confidence Confidence.High $"{e.HandlerMember}: {e.Detector} is at most medium"
+
+              let find app handler =
+                  match entries m app |> List.filter (fun e -> e.HandlerMember = handler) with
+                  | [] -> failtestf "%s: no entry for %s" app handler
+                  | es -> es
+
+              // The fixtures do produce each recovered detector, so the check above is not vacuous.
+              let health = find "Routing.Middleware" "Routing.Middleware.Health::check"
+              Expect.equal (health |> List.map (fun e -> e.Detector, e.Confidence)) [ "route-literal", Confidence.Medium ] "GET /health compared in middleware: medium"
+
+              // No verb compared: low, as plan section 10 asks.
+              let notFound = find "Routing.Middleware" "Routing.Middleware.NotFound::handle"
+              Expect.isTrue (notFound |> List.forall (fun e -> e.HttpMethod.IsNone && e.Detector = "route-literal" && e.Confidence = Confidence.Low)) "no verb: low"
+
+              Expect.isTrue (entries m "Routing.Table" |> List.forall (fun e -> e.Detector = "route-table" && e.Confidence = Confidence.Medium)) "table lookup: medium"
+
+              Expect.isTrue
+                  (entries m "Routing.Wrapped" |> List.exists (fun e -> e.Detector = "framework-routing" && e.Completeness = Completeness.Complete && e.Confidence = Confidence.Medium))
+                  "a complete route followed through a request delegate's code: medium"
+          }
+
+          test "confidence: structure high, registrations by route, recovered routing at most medium" {
+              let c = Floorplan.Analysis.EntryPointAnalysis.confidenceOf
+              let get = Some "GET"
+
+              for d in [ "main"; "hosted-service" ] do
+                  for k in [ Completeness.Complete; Completeness.Partial; Completeness.Unresolved ] do
+                      Expect.equal (c d k None) Confidence.High $"{d} {k}: structure"
+
+              for d in [ "endpoint-routing"; "mvc"; "grpc"; "message-handler"; "functions" ] do
+                  Expect.equal (c d Completeness.Complete get) Confidence.High $"{d} complete"
+                  Expect.equal (c d Completeness.Partial get) Confidence.Medium $"{d} partial"
+                  Expect.equal (c d Completeness.Unresolved get) Confidence.Low $"{d} unresolved"
+
+              for d in [ "route-literal"; "route-table"; "framework-routing" ] do
+                  Expect.equal (c d Completeness.Complete get) Confidence.Medium $"{d} complete"
+                  Expect.equal (c d Completeness.Partial get) Confidence.Medium $"{d} partial"
+                  Expect.equal (c d Completeness.Unresolved get) Confidence.Low $"{d} unresolved"
+
+              Expect.equal (c "route-literal" Completeness.Complete None) Confidence.Low "route-literal without a verb"
+          }
+
+          test "plan fixtures: minimal API, hosted service and console main are found with high confidence" {
+              let m = routingModel.Force()
+              let endpoints = entries m "Routing.Endpoints"
+              Expect.isNonEmpty endpoints "minimal API entry points"
+
+              Expect.isTrue
+                  (endpoints |> List.exists (fun e -> e.Detector = "endpoint-routing" && e.Confidence = Confidence.High && e.Route.IsSome))
+                  "a MapGet-style route, high"
+
+              match entries m "Routing.Hosted" with
+              | [ e ] ->
+                  Expect.equal (e.Detector, e.Confidence, e.Category) ("hosted-service", Confidence.High, EffectCategory.Background) "hosted service"
+                  Expect.equal e.HandlerUnit "Routing.Hosted:Routing.Hosted.Worker" "handler module"
+                  Expect.stringContains e.HandlerMember "Heartbeat" "ExecuteAsync of the service"
+              | es -> failtestf "one hosted entry point, found %A" (es |> List.map (fun e -> e.HandlerMember, e.Detector))
+
+              match entries m "Routing.Console" with
+              | [ e ] ->
+                  Expect.equal (e.Detector, e.Confidence) ("main", Confidence.High) "main"
+                  Expect.equal e.HandlerUnit "Routing.Console:Routing.Console.Program" "handler module"
+              | es -> failtestf "one main entry point, found %A" (es |> List.map (fun e -> e.HandlerMember, e.Detector))
+          }
 
           test "MVC controllers: conventional routes, areas, inherited [Route] and the [area] token" {
               let m = routingModel.Force()

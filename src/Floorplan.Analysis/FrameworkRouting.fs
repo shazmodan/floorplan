@@ -109,6 +109,9 @@ let private entry (ctx: AppContext) (hit: Hit) (forms: RouteForm list) (steps: E
           Route = route
           Completeness = completeness
           Forms = if predicates.IsEmpty then [] else forms
+          // Set by EntryPointAnalysis.analyze, by the analysis that found it (docs/entry-points.md).
+          Detector = ""
+          Confidence = Confidence.Low
           Before = []
           Evidence =
             { Steps =

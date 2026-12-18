@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "Floorplan analysis model, schema version 6",
+  "title": "Floorplan analysis model, schema version 7",
   "$ref": "#/$defs/AnalysisModel",
   "$defs": {
     "AnalysisModel": {
@@ -8,7 +8,7 @@
       "properties": {
         "schemaVersion": {
           "type": "integer",
-          "const": 6
+          "const": 7
         },
         "toolVersion": {
           "type": "string"
@@ -545,6 +545,12 @@
             "type": "string"
           }
         },
+        "detector": {
+          "type": "string"
+        },
+        "confidence": {
+          "$ref": "#/$defs/Confidence"
+        },
         "evidence": {
           "$ref": "#/$defs/Evidence"
         }
@@ -559,6 +565,8 @@
         "completeness",
         "forms",
         "before",
+        "detector",
+        "confidence",
         "evidence"
       ]
     },

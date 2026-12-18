@@ -52,6 +52,10 @@ module Rules =
             Description = "Modules newly depend on each other in a cycle." }
           { Id = "FP013"; Name = "EffectInPureModule"; Severity = Severity.Error
             Description = "A module that floorplan.json declares pure has an effect." }
+          { Id = "FP020"; Name = "NewEntryPoint"; Severity = Severity.Note
+            Description = "A new entry point: a route, a message handler, a hosted service or a process start." }
+          { Id = "FP021"; Name = "EntryPointRemoved"; Severity = Severity.Warning
+            Description = "An entry point the old model had is gone: whatever called it no longer reaches it." }
           { Id = "FP030"; Name = "ModuleAddedOrRemoved"; Severity = Severity.Note
             Description = "A module was added or removed." } ]
 
@@ -59,7 +63,9 @@ module Rules =
 
     /// The fingerprint of a finding: SHA-256 of the rule and its keys, in hex (32 characters).
     let fingerprint (ruleId: string) (keys: string list) =
-        let bytes = Encoding.UTF8.GetBytes(String.concat "\n" (ruleId :: keys))
+        // Each part is prefixed with its length, so no two key lists give the same input (a key may hold "\n").
+        let input = (ruleId :: keys) |> List.map (fun k -> $"{k.Length}:{k}") |> String.concat ""
+        let bytes = Encoding.UTF8.GetBytes input
         Convert.ToHexString(SHA256.HashData bytes).Substring(0, 32).ToLowerInvariant()
 
     let private finding ruleId message (units: string list) (keys: string list) =
@@ -273,6 +279,48 @@ module Rules =
                               [ id ]
                               [ id ] ]
 
+        // FP020, FP021: entry points added and removed. Their ids are positions, so they are matched by what they
+        // are: the application, the category, the method and route, and the handler.
+        let entryKey (e: EntryPoint) =
+            [ e.ApplicationId
+              Json.unionName e.Category
+              defaultArg e.HttpMethod "-"
+              defaultArg e.Route "-"
+              e.HandlerMember ]
+
+        let entryText (e: EntryPoint) =
+            let what =
+                match e.HttpMethod, e.Route with
+                | Some m, Some r -> $"{m} {r}"
+                | None, Some r -> r
+                | Some m, None -> m
+                | None, None -> Json.unionName e.Category
+
+            $"{what} in {e.ApplicationId}, handled by {nameOf e.HandlerUnit}"
+
+        // A detector is a short lower-case name (docs/entry-points.md); anything else in a hand-written model is not
+        // repeated in the report.
+        let detectorName (d: string) =
+            if System.Text.RegularExpressions.Regex.IsMatch(d, "^[a-z][a-z0-9-]{0,39}\\z") then d else "unknown"
+
+        let oldEntries = oldModel.EntryPoints |> List.map (fun e -> entryKey e, e) |> Map.ofList
+        let newEntries = newModel.EntryPoints |> List.map (fun e -> entryKey e, e) |> Map.ofList
+
+        let fp020 =
+            [ for KeyValue(key, e) in newEntries do
+                  if not (oldEntries.ContainsKey key) then
+                      yield
+                          finding
+                              "FP020"
+                              $"New entry point: {entryText e} (found by {detectorName e.Detector}, {Json.unionName e.Confidence} confidence)."
+                              [ e.HandlerUnit ]
+                              key ]
+
+        let fp021 =
+            [ for KeyValue(key, e) in oldEntries do
+                  if not (newEntries.ContainsKey key) then
+                      yield finding "FP021" $"Entry point removed: {entryText e}." [ e.HandlerUnit ] key ]
+
         // FP030: modules added and removed.
         let fp030 =
             [ for KeyValue(id, _) in newUnits do
@@ -282,7 +330,7 @@ module Rules =
                   if not (newUnits.ContainsKey id) then
                       yield finding "FP030" $"Module removed: {nameOf id}." [ id ] [ "removed"; id ] ]
 
-        fp001 @ fp002 @ fp003 @ fp010 @ fp011 @ fp012 @ fp013 @ fp030
+        fp001 @ fp002 @ fp003 @ fp010 @ fp011 @ fp012 @ fp013 @ fp020 @ fp021 @ fp030
         |> List.sortBy (fun f -> f.RuleId, (List.tryHead f.Units |> Option.defaultValue ""), f.Message)
 
     /// Whether any finding is an error: `diff` then exits 1.

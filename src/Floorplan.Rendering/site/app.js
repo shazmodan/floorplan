@@ -72,6 +72,7 @@
   // Class names from model values (plan section 5: a model's strings are hostile): a known value, or one token
   // after a fixed prefix, so a value can neither add classes nor take one outside its prefix.
   var COMPLETENESS_CLASS = { complete: 1, partial: 1, unresolved: 1 };
+  var CONFIDENCE_CLASS = { high: 1, medium: 1, low: 1 };
   function known(set, value) { return Object.prototype.hasOwnProperty.call(set, value) ? value : "unknown"; }
   function token(value) { return /^[A-Za-z0-9_-]+$/.test(String(value)) ? String(value) : "unknown"; }
   function by(list, key) { var m = {}; list.forEach(function (x) { m[x[key]] = x; }); return m; }
@@ -1937,7 +1938,7 @@
   function entryTable(list, withApp) {
     if (!list.length) return el("p", { class: "muted" }, "None found.");
     return el("div", { class: "table-wrap" }, el("table", null,
-      el("thead", null, el("tr", null, withApp ? el("th", null, "Application") : null, el("th", null, "Route"), el("th", null, "Handler"), el("th", null, "Completeness"), el("th", null, "Reaches"), el("th", null, ""))),
+      el("thead", null, el("tr", null, withApp ? el("th", null, "Application") : null, el("th", null, "Route"), el("th", null, "Handler"), el("th", null, "Completeness"), el("th", null, "Found by"), el("th", null, "Reaches"), el("th", null, ""))),
       el("tbody", null, list.map(function (e) {
         var t = traceByEntry[e.id];
         return el("tr", null,
@@ -1945,6 +1946,9 @@
           el("td", { class: "mono" }, routeLabel(e)),
           el("td", null, unitLink(e.handlerUnit), el("div", { class: "muted mono", title: e.handlerMember }, shortMember(e.handlerMember))),
           el("td", null, el("span", { class: "tag " + known(COMPLETENESS_CLASS, e.completeness) }, e.completeness), e.forms.length ? el("div", { class: "muted" }, e.forms.join(", ")) : null),
+          // Older models have neither field (schema 6 and before).
+          el("td", null, e.detector ? el("div", { class: "mono" }, String(e.detector)) : el("span", { class: "muted" }, "—"),
+            e.confidence ? el("span", { class: "tag confidence-" + known(CONFIDENCE_CLASS, e.confidence), title: "How sure the detection is: high for a registration or structure with a complete route" }, String(e.confidence)) : null),
           el("td", null, t && t.exitPointIds.length ? summarizeCategories(t.exitPointIds.map(function (id) { return exitById[id]; }).filter(Boolean)) : el("span", { class: "muted" }, "—")),
           el("td", null, el("a", { href: "#/evidence/entry:" + enc(e.id) }, "Evidence")));
       }))));

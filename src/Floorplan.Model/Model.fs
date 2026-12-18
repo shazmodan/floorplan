@@ -164,6 +164,14 @@ type RouteForm =
     | TableLookup
     | PlatformRouting
 
+/// How directly an exit point was established (plan risk 2): a direct call to a primitive is high; a long path
+/// through a dependency, especially through virtual calls, is low. For an entry point: how sure its detection is.
+[<RequireQualifiedAccess>]
+type Confidence =
+    | High
+    | Medium
+    | Low
+
 type EntryPoint =
     { Id: string
       ApplicationId: string
@@ -184,6 +192,12 @@ type EntryPoint =
       /// Members the platform runs before the handler for this entry point (its endpoint filters): their effects
       /// are part of its trace.
       Before: string list
+      /// The analysis that found it (docs/entry-points.md), e.g. "endpoint-routing", "mvc", "main".
+      Detector: string
+      /// How sure Floorplan is that the entry point is real and as described: high for a registration or structure
+      /// read with a complete route, lower for partial or unresolved routes and for routing recovered from request
+      /// data checks.
+      Confidence: Confidence
       Evidence: Evidence }
 
 [<RequireQualifiedAccess>]
@@ -196,14 +210,6 @@ type Payload =
     { Role: string
       Kind: PayloadKind
       Value: string option }
-
-/// How directly an exit point was established (plan risk 2): a direct call to a primitive is high; a long path
-/// through a dependency, especially through virtual calls, is low.
-[<RequireQualifiedAccess>]
-type Confidence =
-    | High
-    | Medium
-    | Low
 
 type ExitPoint =
     { Id: string
@@ -424,8 +430,9 @@ module AnalysisModel =
     /// 2: the C4 model (Architecture). 3: dependencies between types, and what an entry point is registered
     /// through. 4: the Entity Framework Core context of a database exit point.
     /// 5: the connection a dependency opens for a database exit point. 6: every unit's purity (Purity).
+    /// 7: how each entry point was found and how sure that is (Detector, Confidence).
     [<Literal>]
-    let CurrentSchemaVersion = 6
+    let CurrentSchemaVersion = 7
 
     let emptyArchitecture =
         { Elements = []

@@ -53,6 +53,24 @@ let private exitIn (name: string) (category: EffectCategory) (line: int) : ExitP
       Confidence = Confidence.High
       Evidence = { Steps = [] } }
 
+let private entry (route: string) (handler: string) (line: int) : EntryPoint =
+    { Id = "entry-1"
+      ApplicationId = "App"
+      HandlerUnit = $"App:{handler}"
+      HandlerMember = $"{handler}::handle"
+      Location = loc (handler.Replace('.', '/') + ".fs") line
+      Category = EffectCategory.HttpIn
+      RegisteredThrough = None
+      Predicates = []
+      HttpMethod = Some "GET"
+      Route = Some route
+      Completeness = Completeness.Complete
+      Forms = [ RouteForm.PlatformRouting ]
+      Before = []
+      Detector = "endpoint-routing"
+      Confidence = Confidence.High
+      Evidence = { Steps = [] } }
+
 let private purity (name: string) (p: Purity) (effects: (EffectCategory * string option) list) : UnitPurity =
     { Unit = $"App:{name}"
       Purity = p
@@ -332,6 +350,41 @@ let ruleTests =
               Expect.isEmpty (Rules.apply config start changed |> List.filter (fun f -> f.RuleId = "FP013")) "the label is not the name"
           }
 
+          test "FP020, FP021: entry points added and removed, matched by route and handler, not by id or line" {
+              let start = { base' with EntryPoints = [ entry "/orders" "Shop.Application.Checkout" 3; entry "/prices" "Shop.Application.Checkout" 9 ] }
+
+              let moved =
+                  { start with
+                      EntryPoints = start.EntryPoints |> List.rev |> List.mapi (fun i e -> { e with Id = $"entry-{i + 7}"; Location = loc "Moved.fs" (40 + i) }) }
+
+              Expect.isEmpty (Rules.apply layered start moved) "renumbered and moved: nothing"
+
+              let changed = { start with EntryPoints = [ entry "/orders" "Shop.Application.Checkout" 3; entry "/refunds" "Shop.Application.Checkout" 12 ] }
+              let findings = Rules.apply layered start changed
+              Golden.check "diff-FP020-FP021.txt" (Report.text start changed findings)
+              Expect.equal (findings |> List.map (fun f -> f.RuleId)) [ "FP020"; "FP021" ] "one new, one removed"
+          }
+
+          test "FP020: a hostile detector or route is not repeated verbatim, and keys holding newlines do not collide" {
+              let start = { base' with EntryPoints = [] }
+
+              let hostile =
+                  { entry "/a\nb" "Shop.Application.Checkout" 3 with Detector = "x). New entry point: GET /admin (found by mvc" }
+
+              let changed = { start with EntryPoints = [ hostile ] }
+
+              match Rules.apply layered start changed with
+              | [ f ] ->
+                  Expect.stringContains f.Message "found by unknown" "detector replaced"
+                  Expect.isFalse (f.Message.Contains "/admin") "no spoofed text"
+                  let text = Report.text start changed [ f ]
+                  Expect.isFalse (text.Contains "/a\nb") "route newline escaped in text"
+                  Expect.isFalse ((Report.render ReportFormat.Sarif "0.0.0" start changed [ f ]).Contains "/a\\nb") "route newline escaped in SARIF"
+              | fs -> failtestf "one finding, got %A" fs
+
+              Expect.notEqual (Rules.fingerprint "FP020" [ "a\nb"; "c" ]) (Rules.fingerprint "FP020" [ "a"; "b\nc" ]) "no collision"
+          }
+
           test "FP030: modules added and removed" {
               let changed =
                   model
@@ -421,7 +474,30 @@ let cliTests =
     testSequenced
     <| testList
         "floorplan diff"
-        [ test "an effect added to a module listed in pure is FP013, exit code 1" {
+        [ test "text of a malformed model is escaped in the error of diff and render" {
+              let dir = tempDir ()
+              let file = Path.Combine(dir, "hostile.json")
+              let json = Json.serialize false { base' with EntryPoints = [ entry "/orders" "Shop.Application.Checkout" 3 ] }
+              let good = "\"confidence\":\"high\""
+              Expect.stringContains json good "the value to replace"
+              File.WriteAllText(file, json.Replace(good, "\"confidence\":\"x\\u001b[2J\\n::error::forged\""))
+
+              let options: Floorplan.Cli.Options.DiffOptions =
+                  { Old = file; New = file; Format = Floorplan.Cli.Options.DiffFormat.Text; Config = None; Output = None }
+
+              let render: Floorplan.Cli.Options.RenderOptions =
+                  { Model = file; Output = Path.Combine(dir, "site"); SingleFile = false; SourceUrl = None }
+
+              let errors =
+                  [ "diff", (match Floorplan.Cli.Pipeline.diff options with Error e -> e | Ok _ -> failtest "diff accepted it")
+                    "render", (match Floorplan.Cli.Pipeline.render render with Error e -> e | Ok _ -> failtest "render accepted it") ]
+
+              for command, e in errors do
+                  Expect.stringContains e "forged" $"{command}: names the value"
+                  Expect.isFalse (e |> Seq.exists Char.IsControl) $"{command}: no control characters"
+          }
+
+          test "an effect added to a module listed in pure is FP013, exit code 1" {
               let dir = tempDir ()
               let write name (m: AnalysisModel) =
                   let p = Path.Combine(dir, name)
