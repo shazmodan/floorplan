@@ -22,6 +22,8 @@
     <Compile Include="NoiseAndTraceTests.fs" />
     <Compile Include="FrameworkTests.fs" />
     <Compile Include="CSharpTests.fs" />
+    <Compile Include="SchemaTests.fs" />
+    <Compile Include="RenderCommandTests.fs" />
     <Compile Include="C4Tests.fs" />
     <Compile Include="LandscapeTests.fs" />
     <Compile Include="LibraryPayloadTests.fs" />
@@ -31,6 +33,8 @@
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Expecto" />
+    <PackageReference Include="Expecto.FsCheck" />
+    <PackageReference Include="JsonSchema.Net" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\Floorplan.Model\Floorplan.Model.fsproj" />

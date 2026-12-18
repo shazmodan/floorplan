@@ -121,7 +121,8 @@ let buildModel (log: string -> unit) (store: Caching.Store) (catalogs: string li
         { HiddenCategories =
             [ EffectCategory.Environment; EffectCategory.Nondeterminism ]
             |> List.filter (fun c -> not (List.contains c show))
-          HiddenConfidence = [ Confidence.Low ] }
+          HiddenConfidence = [ Confidence.Low ]
+          SourceUrl = None }
 
     let layout =
         { SolutionLayout.compute projects structure.Units structure.Dependencies with
@@ -163,6 +164,13 @@ let private noProjects (solution: LoadedSolution) =
 
     $"No project could be analyzed.\n{reasons}{build}"
 
+/// The page a site's target opens with: its index.html, or the single file.
+let private siteEntry (target: OutputTarget) =
+    match target.SingleFile with
+    | true when Path.GetExtension(target.Path).ToLowerInvariant() = ".html" -> target.Path
+    | true -> Path.Combine(target.Path, "floorplan.html")
+    | false -> Path.Combine(target.Path, "index.html")
+
 let run (log: string -> unit) (options: AnalyzeOptions) : Result<Outcome, string> =
     let loadOptions = loadOptionsOf options
 
@@ -184,16 +192,41 @@ let run (log: string -> unit) (options: AnalyzeOptions) : Result<Outcome, string
         | Error(RenderError e) -> Error $"Could not write output: {e}"
         | Ok() ->
             let written =
-                match options.Format, options.SingleFile with
-                | Json, _ -> JsonRenderer.outputFile target
-                | Site, true when Path.GetExtension(options.Output).ToLowerInvariant() = ".html" -> options.Output
-                | Site, true -> Path.Combine(options.Output, "floorplan.html")
-                | Site, false -> Path.Combine(options.Output, "index.html")
+                match options.Format with
+                | Json -> JsonRenderer.outputFile target
+                | Site -> siteEntry target
 
             Ok
                 { Model = model
                   Written = Path.GetFullPath written
                   HadFailures = not solution.Failures.IsEmpty }
+
+/// `floorplan render`: the website of a model file, with the source links of --source-url (and none without it,
+/// whatever the file says). Reads JSON only and runs nothing (plan section 5). The site's index.html or the file.
+let render (options: RenderOptions) : Result<string, string> =
+    let url =
+        match options.SourceUrl with
+        | Some u -> SourceUrl.validate u |> Result.map Some
+        | None -> Ok None
+
+    let text () =
+        try
+            Ok(File.ReadAllText options.Model)
+        with e ->
+            Error $"Could not read {options.Model}: {e.Message}"
+
+    match url |> Result.bind (fun url -> text () |> Result.map (fun t -> url, t)) with
+    | Error e -> Error e
+    | Ok(url, text) ->
+        match Json.tryDeserialize text with
+        | Error e -> Error $"{options.Model}: {e}"
+        | Ok model ->
+            let model = { model with Presentation = { model.Presentation with SourceUrl = url } }
+            let target = { Path = options.Output; SingleFile = options.SingleFile }
+
+            match WebsiteRenderer.create().Render(model, target) with
+            | Error(RenderError e) -> Error $"Could not write output: {e}"
+            | Ok() -> Ok(Path.GetFullPath(siteEntry target))
 
 /// The solutions to analyze in a folder of solutions (docs/landscape-plan.md), when the path is one: a folder with
 /// no solution or project of its own, with solutions in its subfolders.

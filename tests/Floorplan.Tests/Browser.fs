@@ -29,8 +29,21 @@ type PageLoad =
 let private consoleLine =
     System.Text.RegularExpressions.Regex(@":CONSOLE[^\]]*\]\s*(.*)$")
 
-let private browserOwn (line: string) =
-    line.Contains "source: chrome-extension://" || line.Contains "source: devtools://"
+/// Lines the browser logs for itself, not the page: from its extensions and devtools, and the extension-API error it
+/// logs with no source while it shuts down (seen on Chromium 14x). A page's own lines carry its file:// source.
+let private browserOwn (line: string) (message: string) =
+    line.Contains "source: chrome-extension://"
+    || line.Contains "source: devtools://"
+    || message = "\"Unchecked runtime.lastError: The browser is shutting down.\", source:  (0)"
+
+/// The page's console lines in the browser's stderr log.
+let consoleOf (stderr: string) =
+    stderr.Split('\n')
+    |> Array.choose (fun line ->
+        let m = consoleLine.Match(line.TrimEnd '\r')
+        let message = if m.Success then m.Groups[1].Value.Trim() else ""
+        if m.Success && not (browserOwn line message) then Some message else None)
+    |> List.ofArray
 
 /// Load the page at file `path` (with an optional #hash or ?query), waiting at most `timeoutMs`.
 let load (browser: string) (path: string) (hash: string) (timeoutMs: int) =
@@ -65,12 +78,7 @@ let load (browser: string) (path: string) (hash: string) (timeoutMs: int) =
 
     try Directory.Delete(profile, true) with _ -> ()
 
-    let console =
-        errors.Result.Split('\n')
-        |> Array.choose (fun line ->
-            let m = consoleLine.Match(line.TrimEnd '\r')
-            if m.Success && not (browserOwn line) then Some(m.Groups[1].Value.Trim()) else None)
-        |> List.ofArray
+    let console = consoleOf errors.Result
 
     { Dom = (if completed then output.Result else "")
       Console = console

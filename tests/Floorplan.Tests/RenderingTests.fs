@@ -63,7 +63,8 @@ let private siteFiles (dir: string) =
 
 [<Tests>]
 let tests =
-    testSequenced
+    // One browser at a time across the suite (with RenderCommandTests and LandscapeTests).
+    testSequencedGroup "browser"
     <| testList
         "Rendering"
         [ test "the website writes four files and the C4 model's workspace, and embeds the model as a script" {
@@ -156,6 +157,25 @@ let tests =
                   let load = Browser.load browser page "" 15000
                   Expect.isFalse load.Completed "a dialog keeps the page from finishing"
                   Expect.exists load.Console (fun l -> l.Contains "probe-logged") $"the page's console is read: %A{load.Console}"
+          }
+
+          test "the browser's own shutdown line is not the page's; the page's lines are" {
+              let log =
+                  String.concat
+                      "\n"
+                      [ "[1:2:1218/150451.1:INFO:CONSOLE(0)] \"Unchecked runtime.lastError: The browser is shutting down.\", source:  (0)"
+                        "[1:2:1218/150451.2:INFO:CONSOLE(3)] \"page-error\", source: file:///C:/site/app.js (3)"
+                        "[1:2:1218/150451.3:INFO:CONSOLE(0)] \"Unchecked runtime.lastError: The browser is shutting down.\", source: file:///C:/site/app.js (9)"
+                        "[1:2:1218/150451.4:INFO:CONSOLE(1)] \"Refused to apply inline style\", source: file:///C:/site/index.html (1)"
+                        "[1:2:1218/150451.5:INFO:CONSOLE(4)] \"Unchecked runtime.lastError: The browser is shutting down.\", source:  (0) x\", source: file:///C:/site/app.js (4)" ]
+
+              Expect.equal
+                  (Browser.consoleOf log)
+                  [ "\"page-error\", source: file:///C:/site/app.js (3)"
+                    "\"Unchecked runtime.lastError: The browser is shutting down.\", source: file:///C:/site/app.js (9)"
+                    "\"Refused to apply inline style\", source: file:///C:/site/index.html (1)"
+                    "\"Unchecked runtime.lastError: The browser is shutting down.\", source:  (0) x\", source: file:///C:/site/app.js (4)" ]
+                  "only the exact sourceless shutdown line is left out, not a page line that contains it"
           }
 
           test "a hostile module name renders as text, opens no dialog and logs nothing, from file://" {

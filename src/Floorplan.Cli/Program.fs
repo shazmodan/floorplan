@@ -112,14 +112,29 @@ let main argv =
             printfn "%s" Pipeline.toolVersion
             0
         else
-            match results.TryGetResult Analyze with
-            | Some args ->
+            match results.TryGetResult Analyze, results.TryGetResult Render with
+            | None, Some args ->
+                match Pipeline.render (toRenderOptions args) with
+                | Ok written ->
+                    printfn "%s" written
+                    0
+                | Error message ->
+                    eprintfn "error: %s" message
+                    2
+            | None, None when results.Contains Schema ->
+                printf "%s" (Floorplan.Model.Schema.generate ())
+                0
+            | Some args, _ ->
                 match toOptions args with
                 | Ok options ->
                     match Pipeline.folderOfSolutions options with
                     | Some found -> analyzeLandscape options found
                     | None -> analyze options
                 | Error message -> usageError message
-            | None -> usageError (parser.PrintUsage())
-    with :? ArguParseException as e ->
-        usageError e.Message
+            | None, None -> usageError (parser.PrintUsage())
+    with
+    | :? ArguParseException as e -> usageError e.Message
+    // 00 section 10: an exception is a bug, caught once here, reported in one line, exit code 2.
+    | e ->
+        eprintfn "error: %s" e.Message
+        2

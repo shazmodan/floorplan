@@ -293,7 +293,21 @@ type Presentation =
     { /// Categories hidden unless the viewer asks for them (plan section 4.2; --show removes some).
       HiddenCategories: EffectCategory list
       /// Exit points at or below this confidence are hidden by default.
-      HiddenConfidence: Confidence list }
+      HiddenConfidence: Confidence list
+      /// Where the viewer links a location in the solution's folder: this prefix and the file's path relative to
+      /// that folder (`render --source-url`, plan section 5). Only an absolute https: URL.
+      SourceUrl: string option }
+
+/// The prefix of source links (`render --source-url`, plan section 5).
+module SourceUrl =
+    /// The URL when it is absolute, https:, and carries no credentials, query or fragment (the viewer appends the
+    /// file's path and a line anchor to it).
+    let validate (url: string) : Result<string, string> =
+        match System.Uri.TryCreate(url, System.UriKind.Absolute) with
+        | true, uri when uri.Scheme = System.Uri.UriSchemeHttps && uri.UserInfo = "" && uri.Host <> "" && uri.Query = "" && uri.Fragment = "" && not (url.Contains '?') && not (url.Contains '#') -> Ok url
+        | _ ->
+            Error
+                "--source-url takes an absolute https: URL without credentials, query or fragment, the solution's folder at a commit, such as https://github.com/<owner>/<repo>/blob/<commit>/."
 
 /// What a C4 element is (https://c4model.com): the four levels' kinds, and the people and systems around them.
 [<RequireQualifiedAccess>]
@@ -417,7 +431,8 @@ module AnalysisModel =
           Layout = emptyLayout
           Presentation =
             { HiddenCategories = [ EffectCategory.Environment; EffectCategory.Nondeterminism ]
-              HiddenConfidence = [ Confidence.Low ] }
+              HiddenConfidence = [ Confidence.Low ]
+              SourceUrl = None }
           Architecture = emptyArchitecture
           Diagnostics = [] }
 

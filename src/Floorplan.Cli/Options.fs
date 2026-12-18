@@ -25,6 +25,7 @@ type AnalyzeArgs =
     | Catalog of file: string
     | Show of categories: string
     | No_Build
+    | Restore
     | No_Cache
     | Quiet
     | Silent
@@ -49,18 +50,39 @@ type AnalyzeArgs =
             | Catalog _ -> "additional boundary catalog rules (JSON)."
             | Show _ -> "show categories hidden by default (comma-separated, e.g. environment,nondeterminism)."
             | No_Build -> "do not build; analyze the assemblies already built."
+            | Restore ->
+                "restore packages before loading the projects. Floorplan always restores (the build restores, and --no-build restores), so this states it."
             | No_Cache -> "do not read or write the analysis cache (FLOORPLAN_CACHE, default in local app data)."
             | Quiet -> "print only errors and the path of the output."
             | Silent -> "print nothing; the exit code says whether the run succeeded."
 
+type RenderArgs =
+    | [<MainCommand; ExactlyOnce>] Model of model: string
+    | [<AltCommandLine("-o"); Unique>] Output of dir: string
+    | Single_File
+    | [<Unique>] Source_Url of url: string
+
+    interface IArgParserTemplate with
+        member a.Usage =
+            match a with
+            | Model _ -> "the analysis model to render, as written by analyze --format json (model.json)."
+            | Output _ -> "output directory, or the file with --single-file. Default: ./floorplan-out"
+            | Single_File -> "write the website as one self-contained HTML file."
+            | Source_Url _ ->
+                "link locations to the source: an https: URL of the solution's folder at a commit, such as https://github.com/<owner>/<repo>/blob/<commit>/."
+
 type Command =
     | [<CliPrefix(CliPrefix.None)>] Analyze of ParseResults<AnalyzeArgs>
+    | [<CliPrefix(CliPrefix.None)>] Render of ParseResults<RenderArgs>
+    | [<CliPrefix(CliPrefix.None)>] Schema
     | [<CliPrefix(CliPrefix.DoubleDash)>] Version
 
     interface IArgParserTemplate with
         member c.Usage =
             match c with
             | Analyze _ -> "analyze a solution and write the website or the analysis model."
+            | Render _ -> "write the website of an analysis model file; reads JSON only and runs nothing."
+            | Schema -> "print the JSON Schema of the analysis model."
             | Version -> "print the version."
 
 type AnalyzeOptions =
@@ -81,6 +103,8 @@ type AnalyzeOptions =
       Catalogs: string list
       Show: EffectCategory list
       Build: bool
+      /// --restore was given; packages are restored either way.
+      Restore: bool
       Cache: bool
       Quiet: bool
       /// Nothing is printed, errors and the output's path included.
@@ -107,7 +131,7 @@ let toOptions (args: ParseResults<AnalyzeArgs>) : Result<AnalyzeOptions, string>
     else
         Ok
             { Path = args.TryGetResult Path
-              Output = args.GetResult(Output, defaultValue = "floorplan-out")
+              Output = args.GetResult(AnalyzeArgs.Output, defaultValue = "floorplan-out")
               Include = args.GetResults Include |> splitList
               Exclude = args.GetResults Exclude |> splitList
               Solutions = args.GetResults Solutions |> splitList
@@ -117,10 +141,11 @@ let toOptions (args: ParseResults<AnalyzeArgs>) : Result<AnalyzeOptions, string>
               Framework = args.TryGetResult Framework
               Configuration = args.GetResult(Configuration, defaultValue = "Debug")
               Format = args.GetResult(Format, defaultValue = Site)
-              SingleFile = args.Contains Single_File
+              SingleFile = args.Contains AnalyzeArgs.Single_File
               Catalogs = args.GetResults Catalog
               Show = categories |> List.choose snd
               Build = not (args.Contains No_Build)
+              Restore = args.Contains Restore
               Cache = not (args.Contains No_Cache)
               Quiet = args.Contains Quiet || args.Contains Silent
               Silent = args.Contains Silent }
@@ -141,6 +166,21 @@ let defaults =
       Catalogs = []
       Show = []
       Build = true
+      Restore = false
       Cache = true
       Quiet = false
       Silent = false }
+
+type RenderOptions =
+    { /// The model file.
+      Model: string
+      Output: string
+      SingleFile: bool
+      SourceUrl: string option }
+
+/// The render options as given; `Pipeline.render` validates them (the source URL with SourceUrl.validate).
+let toRenderOptions (args: ParseResults<RenderArgs>) : RenderOptions =
+    { Model = args.GetResult Model
+      Output = args.GetResult(Output, defaultValue = "floorplan-out")
+      SingleFile = args.Contains Single_File
+      SourceUrl = args.TryGetResult Source_Url }

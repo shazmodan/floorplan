@@ -51,7 +51,8 @@ let private relativeTo (root: string) (paths: string list) =
 
 [<Tests>]
 let tests =
-    testSequenced
+    // One browser at a time across the suite (with RenderingTests and RenderCommandTests).
+    testSequencedGroup "browser"
     <| testList
         "Landscape"
         [ test "finds the solutions of a folder: the first in each branch, skipping build output and hidden folders" {
